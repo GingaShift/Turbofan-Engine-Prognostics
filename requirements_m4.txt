@@ -1,0 +1,4 @@
+# Module 4 adds one direct dependency. Keep the shared M1–M3 pins.
+-r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.12.1+cpu

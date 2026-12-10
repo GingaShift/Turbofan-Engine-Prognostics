@@ -1,0 +1,109 @@
+% Include from a standard article using amsmath, amsfonts, booktabs, and graphicx.
+% Set \graphicspath to the project's report/figures/ directory.
+\section{Temporal deep learning for remaining useful life}
+\label{sec:m4}
+
+This experiment tested whether a compact long short-term memory (LSTM) model improves remaining useful life (RUL) prediction over the group's tabular baselines on NASA C-MAPSS FD001. C-MAPSS simulates run-to-failure engine degradation \cite{saxena2008cmapss}. Zheng et al.\ \cite{zheng2017lstm} motivated the use of recurrent memory for multivariate prognostics. Our implementation uses one small recurrent layer with the group's own preprocessing and evaluation protocol.
+
+\subsection{Sequence representation and regression model}
+
+For training engine \(i\), let \(T_i\) be its observed failure cycle and \(t\) the prediction cycle. We define true RUL \(y_{it}=T_i-t\) and train on the capped, scaled target \(\tilde y_{it}=\min(y_{it},125)/125\). The 13 M1 features are trailing 10-cycle means of sensor deviations from a causal per-engine baseline. The baseline uses the available history through cycle 20 and then freezes at the first 20-cycle mean. Each fit standardizes the 13 channels using the corresponding fitting engines' unpadded feature rows only.
+
+Let \(z_{it}\in\mathbb R^{13}\) be the standardized feature row. The sequence at \(t\) is
+\[
+X_{it}=(z_{i,\max(1,t-19)},\ldots,z_{i,\max(1,t-1)},z_{it})\in\mathbb R^{20\times13}.
+\]
+Repeated first rows supply left-padding for early endpoints. Windows stay within each engine and end at the cycle that supplies the target. Engine ID, cycle, and future failure information are excluded from the input.
+
+The LSTM has one forward layer with \(H=32\) hidden units. At step \(s\), its input, forget, output and candidate values \((i_s,f_s,o_s,g_s)\) come from affine maps of the current row and previous hidden state, with sigmoid activations for the three gates and tanh for the candidate. The cell and hidden state update as
+\[
+c_s=f_s\odot c_{s-1}+i_s\odot g_s,\qquad
+h_s=o_s\odot\tanh(c_s),\qquad \widehat{\tilde y}_{it}=w^\top h_{20}+b .
+\]
+The four transformations, each with input and recurrent biases, have
+\(4H(13+H+2)=6016\) parameters. The scalar head adds \(H+1=33\), for \textbf{6049 trainable parameters}. At evaluation the output is multiplied by 125 to return to cycles. All models use a common lower clip of zero.
+
+\subsection{Engine-level training and evaluation}
+
+The fixed design used mean squared error (MSE), Adam at learning rate \(10^{-3}\), batch size 64, at most 40 epochs, patience 5 and seed 42. A 20-cycle window gives a short, fixed history with low CPU cost. The single recurrent layer and width 32 limit complexity, and MSE aligns epoch selection with the primary development metric, capped RMSE. These values specify an engineering starting configuration.
+
+For outer fold \(k\), 20 engines were held out. The next frozen fold, \((k+1)\bmod 5\), supplied inner validation, leaving 60 engines for fitting and scaling. Minimum inner-validation MSE selected the epoch. A fresh model and scaler were then fitted using all 80 outer-training engines for that epoch count, and the 20 outer engines were scored. The selected epochs were \(9,6,1,6,4\). Training RMSE in Figure~\ref{fig:m4-curves} aggregates minibatch errors during updates. Validation RMSE uses end-of-epoch weights.
+
+The comparisons replay M1 linear regression, the tuned M2 random forest, and the M3 stack using 56 causal multiscale descriptors. The stack uses grouped inner out-of-fold base-model predictions to train its Ridge meta-estimator. All four models use identical endpoints and target definitions within each evaluation. The official evaluation refitted each frozen model on the 100 training engines, used six LSTM epochs (the median of the five selected counts), and scored one prediction against the uncapped label at each of the 100 official last-observed cycles.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=.87\linewidth]{m4_science_learning_curves.pdf}
+  \caption{Inner-validation learning curves on capped RUL for the five outer folds. The dots mark minimum validation MSE in each run, equivalently minimum validation RMSE.}
+  \label{fig:m4-curves}
+\end{figure}
+
+\subsection{Development and independent test results}
+
+Table~\ref{tab:m4-development} separates the mean of the five fold RMSEs from RMSE calculated after pooling all 20,631 out-of-fold rows. The latter weights engines in proportion to their numbers of evaluated cycles. The LSTM improved on linear regression but trailed the random forest and stacking on mean capped RMSE.
+
+\begin{table}[tbp]
+\centering
+\caption{Development RMSE in cycles. Fold variability is the sample standard deviation over five folds.}
+\label{tab:m4-development}
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Capped target} & \multicolumn{2}{c}{Uncapped target}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & Fold mean \(\pm\) SD & Pooled & Fold mean \(\pm\) SD & Pooled\\
+\midrule
+Linear regression & \(17.00\pm1.03\) & 17.02 & \(50.14\pm1.97\) & 50.17\\
+Random forest     & \(13.97\pm1.59\) & 14.04 & \(46.95\pm2.03\) & 46.98\\
+Stacking          & \(13.07\pm1.45\) & 13.13 & \(46.43\pm1.95\) & 46.47\\
+LSTM              & \(14.81\pm2.33\) & 14.95 & \(47.07\pm1.70\) & 47.09\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the official test, stacking had the lowest RMSE, MAE and NASA score (Table~\ref{tab:m4-official}). We used 2,000 paired engine bootstrap draws with seed 42. Each draw uses the same engines for both models and retains entire engine histories for development. The official LSTM-minus-stacking RMSE difference was \(+2.081\) cycles, with a 95\% interval of \([0.834,3.429]\). The differences from linear regression (\(-0.850\), interval \([-2.664,0.848]\)) and random forest (\(+1.248\), interval \([-0.269,2.902]\)) were inconclusive by this criterion. These percentile intervals describe evaluation uncertainty conditional on the fitted models and include no adjustment for multiple comparisons or retraining variability.
+
+\begin{table}[tbp]
+\centering
+\caption{Official FD001 test on 100 matched last-cycle endpoints, with uncapped RUL labels. Lower values are preferable for all three metrics.}
+\label{tab:m4-official}
+\begin{tabular}{lrrrr}
+\toprule
+Model & RMSE (cycles) & MAE (cycles) & NASA score & Late (\%)\\
+\midrule
+Linear regression & 18.857 & 15.455 & 611.891 & 55\\
+Random forest     & 16.759 & 12.869 & 449.558 & 54\\
+Stacking          & \textbf{15.926} & \textbf{12.565} & \textbf{365.647} & 48\\
+LSTM              & 18.007 & 14.190 & 589.214 & 43\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth]{m4_science_paired_rmse.pdf}
+  \caption{Paired 95\% percentile intervals for pooled LSTM-minus-baseline RMSE. Positive values favour the named baseline. Development panels use all out-of-fold cycles; the official panel uses one endpoint per engine.}
+  \label{fig:m4-paired}
+\end{figure}
+
+\subsection{Error severity and failure modes}
+
+For signed error \(e=\hat y-y\), the NASA score sums \(\exp(e/10)-1\) for \(e\ge0\) and \(\exp(-e/13)-1\) for \(e<0\). The LSTM predicted late on 43\% of official engines compared with 48\% for stacking, yet its positive errors were larger. The median among late predictions was 12.99 cycles for the LSTM and 8.03 for stacking. The corresponding 90th percentiles were 33.69 and 26.12 cycles. Late errors contributed 421.92 points to the LSTM score and 212.08 to the stacking score.
+
+Official engine 40 supplies the largest positive LSTM error (Figure~\ref{fig:m4-failure}). At cycle 133 the true RUL was 28 cycles. The LSTM predicted 71.56 cycles, an overestimate of 43.56, whereas stacking predicted 56.78 cycles, an overestimate of 28.78. This case contributed 76.91 points, or 13.1\%, of the LSTM's official NASA score. Under a hypothetical scheduling policy that used the point prediction directly, such an overestimate could defer intervention beyond the simulated remaining life. This simulated example illustrates a failure mode without establishing a real-fleet maintenance threshold.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=.78\linewidth]{m4_science_official_engine40.pdf}
+  \caption{Official engine 40 was chosen by the largest positive LSTM residual. The dashed line marks its true RUL of 28 cycles. Its NASA penalty depends exponentially on the signed error.}
+  \label{fig:m4-failure}
+\end{figure}
+
+The global development NASA score was lower for the LSTM than for stacking (\(1.338\times10^9\) versus \(1.510\times10^9\)). The 8,131 rows with true RUL \(\ge125\) made up 39.4\% of the development endpoints and contributed 99.993\% of the LSTM score and 99.996\% of the stacking score. At high true RUL, training toward a target capped at 125 tends to create large negative errors and the exponential score amplifies them. Restricting the descriptive calculation to the common 12,500 rows below 125 reverses the ranking. The scores per endpoint were 7.12 for the LSTM and 4.28 for stacking. Only 11 official endpoints had true RUL \(\ge125\), and the official labels ranged from 7 to 145 cycles. The lower global development score therefore provides little evidence about performance near failure or operational safety.
+
+\subsection{Discussion and conclusion}
+
+In all five runs, final training RMSE fell below its value at the selected epoch while final validation RMSE rose, consistent with overfitting. Fold 2 selected epoch 1, whose training curve includes initial minibatch updates. The overlapping windows came from 60 independent inner-training engines per split and 80 engines per outer refit.
+
+The compact model and 20-cycle window may limit temporal representation. Stacking may benefit from engineered 30-cycle summaries and more tuning. The LSTM also optimizes symmetric MSE. The experiment does not isolate these effects. M1--M3 used some reported folds for selection, leaving optimism in their development scores. Official scoring compares the frozen configurations independently.
+
+Stacking gave the best official RMSE, MAE and NASA score. Larger positive errors outweighed the LSTM's lower late-error frequency. This comparison concerns the tested models and simulated FD001 endpoints.

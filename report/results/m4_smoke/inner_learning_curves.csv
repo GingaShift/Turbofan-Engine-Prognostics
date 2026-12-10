@@ -1,0 +1,2 @@
+epoch,train_rmse_capped,validation_rmse_capped,outer_fold,selected_epoch
+1,122.06161468036352,123.63393247022698,0,1

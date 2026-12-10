@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="370" viewBox="0 0 1320 370" role="img" aria-labelledby="title description">
+  <title id="title">Turbofan engine prognostics schematic</title>
+  <desc id="description">An original cutaway-style turbofan drawing labels the fan, compressor and turbine. A sensor marker connects the engine to illustrative sensor histories and a remaining useful life estimate for maintenance planning.</desc>
+  <defs>
+    <linearGradient id="background" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0" stop-color="#08182a"/>
+      <stop offset="1" stop-color="#132e46"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#668aa4" stop-opacity=".66"/>
+      <stop offset=".54" stop-color="#193753" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#476b86" stop-opacity=".62"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#a7c7d7"/>
+      <stop offset=".48" stop-color="#476c88"/>
+      <stop offset="1" stop-color="#253f58"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0" stop-color="#a6c5d8"/>
+      <stop offset=".55" stop-color="#5a829e"/>
+      <stop offset="1" stop-color="#274764"/>
+    </linearGradient>
+    <radialGradient id="inlet">
+      <stop offset="0" stop-color="#385b78"/>
+      <stop offset=".76" stop-color="#142d47"/>
+      <stop offset="1" stop-color="#081a2d"/>
+    </radialGradient>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M30 0H0V30" fill="none" stroke="#7194ac" stroke-opacity=".15"/>
+    </pattern>
+    <clipPath id="frame">
+      <rect x="1" y="1" width="1318" height="368" rx="18"/>
+    </clipPath>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="m1 1 5 3-5 3" fill="none" stroke="#80cde0" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <path id="fan-blade" d="M6-18C28-27 53-49 57-79C49-89 35-96 23-98C32-76 21-45 0-22Z" fill="url(#blade)" stroke="#aac9d9" stroke-opacity=".56" stroke-width="1"/>
+    <path id="compressor-stage" d="M-5-25H5L12-9L5-4H-4L1-10ZM-5 25H5L12 9L5 4H-4L1 10Z" fill="url(#blade)" stroke="#9fbdce" stroke-width="1"/>
+    <path id="turbine-stage" d="M-5-25H5L12-7L5-4H-4L0-10ZM-5 25H5L12 7L5 4H-4L0 10Z" fill="#709fb0" stroke="#bce0e7" stroke-width="1"/>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1320" height="370" fill="url(#background) #08182a"/>
+    <rect width="796" height="370" fill="url(#grid)"/>
+    <path d="M795 38V332" stroke="#45677f"/>
+  </g>
+  <rect x="1" y="1" width="1318" height="368" rx="18" fill="none" stroke="#41617a"/>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="34" y="47" fill="#e0edf5" font-size="18" font-weight="600" letter-spacing="2">TURBOFAN SECTION</text>
+    <text x="34" y="343" fill="#a2bacb" font-size="14">Schematic drawing, not to scale</text>
+  </g>
+
+  <g fill="none" stroke="#80cde0" stroke-width="1.35" opacity=".8" marker-end="url(#arrow)">
+    <path d="M38 145H122"/>
+    <path d="M38 175H121"/>
+    <path d="M38 205H121"/>
+    <path d="M38 235H122"/>
+    <path d="M713 158C737 158 754 153 776 143"/>
+    <path d="M713 222C737 222 754 227 776 237"/>
+  </g>
+
+  <path d="M201 83C263 70 304 83 351 110L489 128L678 141Q708 144 737 156L758 171V209L737 224Q708 236 678 239L489 252L351 270C304 297 263 310 201 297Z"
+        fill="url(#shell)" stroke="#7899b2" stroke-width="2"/>
+  <path d="M240 94C277 89 313 103 344 121L490 139L672 151Q711 153 739 166M240 286C277 291 313 277 344 259L490 241L672 229Q711 227 739 214"
+        fill="none" stroke="#a1c2d7" stroke-opacity=".48" stroke-width="1.2"/>
+  <path d="M264 121C328 109 366 134 427 138L617 151Q691 154 733 170M264 259C328 271 366 246 427 242L617 229Q691 226 733 210"
+        fill="none" stroke="#69adca" stroke-opacity=".51" stroke-width="1.25" stroke-dasharray="6 6"/>
+  <path d="M283 165 335 153 428 158 494 151Q516 149 543 154L595 163 668 169 704 178V202L668 211 595 217 543 226Q516 231 494 229L428 222 335 227 283 215Z"
+        fill="#0b1e33" stroke="#85a6bd" stroke-width="1.55"/>
+  <path d="M285 177H398L439 183H716L744 190 716 197H439L398 203H285Z"
+        fill="url(#core)" stroke="#aec9d9" stroke-width="1.25"/>
+  <path d="M434 182 460 169H503L529 180V200L503 211H460L434 198Z"
+        fill="#305873" stroke="#8abbd0" stroke-width="1.3"/>
+  <path d="M449 178H499L512 185M449 202H499L512 195" fill="none" stroke="#77c1d7" stroke-width="1.25" stroke-linecap="round"/>
+  <g>
+    <use href="#compressor-stage" transform="translate(316 190) scale(.95 1.18)"/>
+    <use href="#compressor-stage" transform="translate(340 190) scale(.90 1.12)"/>
+    <use href="#compressor-stage" transform="translate(362 190) scale(.83 1.06)"/>
+    <use href="#compressor-stage" transform="translate(383 190) scale(.76 1)"/>
+    <use href="#compressor-stage" transform="translate(403 190) scale(.73 .94)"/>
+    <use href="#compressor-stage" transform="translate(422 190) scale(.69 .89)"/>
+    <use href="#turbine-stage" transform="translate(544 190) scale(.88 1.14)"/>
+    <use href="#turbine-stage" transform="translate(567 190) scale(.98 1.10)"/>
+    <use href="#turbine-stage" transform="translate(595 190) scale(1.02 1.03)"/>
+    <use href="#turbine-stage" transform="translate(624 190) scale(.87 .83)"/>
+  </g>
+  <path d="M111 190H769" stroke="#9bc5d6" stroke-dasharray="4 6" stroke-opacity=".55"/>
+
+  <g transform="translate(206 190) scale(.76 1)">
+    <circle r="114" fill="url(#core)" stroke="#b2ccd9" stroke-width="2.1"/>
+    <circle r="105" fill="url(#inlet)" stroke="#668ca9" stroke-width="3"/>
+    <g>
+      <use href="#fan-blade"/><use href="#fan-blade" transform="rotate(22.5)"/>
+      <use href="#fan-blade" transform="rotate(45)"/><use href="#fan-blade" transform="rotate(67.5)"/>
+      <use href="#fan-blade" transform="rotate(90)"/><use href="#fan-blade" transform="rotate(112.5)"/>
+      <use href="#fan-blade" transform="rotate(135)"/><use href="#fan-blade" transform="rotate(157.5)"/>
+      <use href="#fan-blade" transform="rotate(180)"/><use href="#fan-blade" transform="rotate(202.5)"/>
+      <use href="#fan-blade" transform="rotate(225)"/><use href="#fan-blade" transform="rotate(247.5)"/>
+      <use href="#fan-blade" transform="rotate(270)"/><use href="#fan-blade" transform="rotate(292.5)"/>
+      <use href="#fan-blade" transform="rotate(315)"/><use href="#fan-blade" transform="rotate(337.5)"/>
+    </g>
+    <circle r="96" fill="none" stroke="#80b5cb" stroke-opacity=".32" stroke-width="1.2"/>
+    <circle r="25" fill="url(#core)" stroke="#bedaeb" stroke-width="1.5"/>
+    <circle r="11" fill="#325570" stroke="#a1c4d9" stroke-width="1.2"/>
+    <path d="M-6 0H6M0-6V6" stroke="#b5dce8" stroke-width="1.2"/>
+  </g>
+
+  <g stroke="#83a6bf" stroke-width="1.15" fill="none" opacity=".9">
+    <path d="M283 263 307 294V313"/>
+    <path d="M374 214V279L393 300V313"/>
+    <path d="M594 213V281L574 301V313"/>
+  </g>
+  <g fill="#c0d8e6" font-family="Segoe UI, Arial, sans-serif" font-size="14" letter-spacing="1.1">
+    <text x="307" y="332" text-anchor="middle">FAN</text>
+    <text x="393" y="332" text-anchor="middle">COMPRESSOR</text>
+    <text x="574" y="332" text-anchor="middle">TURBINE</text>
+  </g>
+
+  <path d="M461 153V103L490 74H739L779 95H818" fill="none" stroke="#80cde0" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <circle cx="461" cy="153" r="10" fill="#6ecee3" fill-opacity=".12" stroke="#7ee0ee" stroke-opacity=".66"/>
+  <circle cx="461" cy="153" r="3.6" fill="#91ebf5"/>
+  <text x="498" y="64" fill="#a3d8e6" font-family="Segoe UI, Arial, sans-serif" font-size="14">Sensor measurements</text>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="818" y="42" width="467" height="135" rx="12" fill="#122d46" stroke="#46677f"/>
+    <text x="842" y="75" fill="#eaf4fb" font-size="21" font-weight="600">Sensor histories</text>
+    <text x="1262" y="74" text-anchor="end" fill="#a0bdcc" font-size="14">Illustrative signals</text>
+    <path d="M843 110H1260M843 133H1260M843 155H1260" fill="none" stroke="#48677d" stroke-width="1" stroke-dasharray="3 5"/>
+    <path d="M844 109 863 106 881 111 899 103 916 108 934 105 952 109 970 99 987 105 1005 101 1023 108 1041 103 1059 105 1077 96 1095 103 1113 99 1130 105 1148 95 1166 99 1184 94 1202 101 1220 93 1239 98 1260 92"
+          fill="none" stroke="#88e3ed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M844 135 863 133 881 136 899 131 916 136 934 132 952 131 970 134 987 129 1005 132 1023 129 1041 134 1059 127 1077 132 1095 128 1113 128 1130 132 1148 125 1166 130 1184 125 1202 127 1220 123 1239 126 1260 121"
+          fill="none" stroke="#84b4e1" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M844 154 863 151 881 155 899 155 916 150 934 154 952 153 970 151 987 156 1005 153 1023 152 1041 154 1059 148 1077 151 1095 152 1113 148 1130 151 1148 146 1166 148 1184 145 1202 149 1220 147 1239 143 1260 145"
+          fill="none" stroke="#c6d9e8" stroke-opacity=".72" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <path d="M1051 181V193" fill="none" stroke="#80cde0" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="818" y="197" width="467" height="132" rx="12" fill="#122d46" stroke="#46677f"/>
+    <text x="842" y="230" fill="#eaf4fb" font-size="21" font-weight="600">Remaining useful life</text>
+    <text x="842" y="262" fill="#b0cadb" font-size="16">A forecast to inform</text>
+    <text x="842" y="285" fill="#b0cadb" font-size="16">maintenance planning</text>
+    <path d="M1087 243V300H1259" fill="none" stroke="#6b8aa3" stroke-width="1.2"/>
+    <path d="M1092 249 1123 252 1153 262 1182 266 1211 281 1245 288"
+          fill="none" stroke="#8ce5f0" stroke-width="2" stroke-linecap="round"/>
+    <path d="M1245 288V300" fill="none" stroke="#a5cbda" stroke-dasharray="3 3"/>
+    <circle cx="1245" cy="288" r="3.4" fill="#a3ecf5"/>
+  </g>
+</svg>

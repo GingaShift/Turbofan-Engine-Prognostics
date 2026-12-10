@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="164" viewBox="0 0 1320 164" role="img" aria-labelledby="title description">
+  <title id="title">Four-module research pipeline</title>
+  <desc id="description">Data analysis and preprocessing supply the classical machine learning benchmarks. Feature engineering and ensembles extend those benchmarks. The final module adds deep learning and an independent comparative evaluation.</desc>
+  <rect x="1" y="1" width="1318" height="162" rx="16" fill="#0b2035" stroke="#3b5870"/>
+  <g fill="#152e46" stroke="#486a84">
+    <rect x="21" y="21" width="288" height="122" rx="10"/>
+    <rect x="351" y="21" width="288" height="122" rx="10"/>
+    <rect x="681" y="21" width="288" height="122" rx="10"/>
+    <rect x="1011" y="21" width="288" height="122" rx="10"/>
+  </g>
+  <g fill="none" stroke="#8cd9e8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M320 82h20m-6-5 6 5-6 5M650 82h20m-6-5 6 5-6 5M980 82h20m-6-5 6 5-6 5"/>
+    <g transform="translate(0 -23)">
+      <path d="M250 65h36m-36 11h36m-36 11h36m-27-26v8m17 3v8m-9 3v8"/>
+      <path d="M579 89h34M581 87V62m5 21 9-10 6 3 10-10"/>
+      <circle cx="917" cy="63" r="3"/><circle cx="917" cy="77" r="3"/>
+      <circle cx="917" cy="91" r="3"/><circle cx="944" cy="77" r="3"/>
+      <path d="m920 64 21 11m-21 2h21m-21 13 21-11"/>
+      <path d="M1242 88v-20m10 20V62m10 26V73m10 15V65m-32 25h36"/>
+    </g>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <g fill="#8cd9e8" font-size="15" font-weight="600" letter-spacing="1.5">
+      <text x="41" y="53">M1</text><text x="371" y="53">M2</text>
+      <text x="701" y="53">M3</text><text x="1031" y="53">M4</text>
+    </g>
+    <g fill="#edf6fc" font-size="23" font-weight="600">
+      <text x="41" y="87">Data &amp; preprocessing</text>
+      <text x="371" y="87">Classical ML</text>
+      <text x="701" y="87">Features &amp; ensembles</text>
+      <text x="1031" y="87">Deep learning</text>
+    </g>
+    <g fill="#b8d0df" font-size="16">
+      <text x="41" y="115">Causal inputs · Engine folds</text>
+      <text x="371" y="115">Tabular benchmarks</text>
+      <text x="701" y="115">Multiscale features · Stacking</text>
+      <text x="1031" y="115">LSTM · Official evaluation</text>
+    </g>
+  </g>
+</svg>

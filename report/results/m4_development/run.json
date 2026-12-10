@@ -1,0 +1,49 @@
+{
+  "protocol": {
+    "sha256": {
+      "config.json": "c391b122a0d0dba7dd4c615dd7f37d301061d156cf1aa142f48cb0bbd9fc99cc",
+      "folds.csv": "11edbccaca761bde2013fe19e4a57acc23efaeadcb0735b3a0b32114b512fa5d",
+      "train_FD001.txt": "963b5e22825b34d8b21c69e1aeb4af3e647050eb672ee8834ba4b5d91d2de0f8",
+      "run_m4.py": "117096980d45e7c8a721be6ee43d4e681d9e4b943407e94577fa94dfb4fb4777",
+      "sequence.py": "30737e2db5464057e711f013d8e6756bf4495d9ee0924303ac4edd06e7369a17",
+      "deep_learning.py": "3d2b5103430c0133827e76d7f358ef07e56acc80396490a9d681f93239378f2c",
+      "m4_baselines.py": "7da6cd52d0d42221edca6a7a6773ad99937e178af6f50f398bab6ef49264191f",
+      "m4_results.py": "78e9a81e1a6855a0f9d099e7698abed8791f3f35b3972beb9d57f794ea1ab461",
+      "preprocessing.py": "d35adad4bfc2a02d65c5aa743d900f37843b368818da72743a32a55f47908033",
+      "evaluation.py": "fea9ce4939065daa6c2398efe16ca0f2d4d8b00165079875ef951f2074d9e6c2"
+    },
+    "python": "3.14.3",
+    "packages": {
+      "numpy": "2.4.4",
+      "pandas": "3.0.2",
+      "scikit-learn": "1.8.0",
+      "scipy": "1.17.1",
+      "matplotlib": "3.10.8",
+      "torch": "2.12.1+cpu"
+    },
+    "models": [
+      "linear",
+      "m2_rf",
+      "m3_stacking",
+      "lstm"
+    ],
+    "lstm": {
+      "window": 20,
+      "hidden_units": 32,
+      "batch_size": 64,
+      "learning_rate": 0.001,
+      "max_epochs": 40,
+      "patience": 5,
+      "seed": 42,
+      "target_scale": 125
+    }
+  },
+  "inner_selected_epochs": [
+    9,
+    6,
+    1,
+    6,
+    4
+  ],
+  "final_epoch": 6
+}
