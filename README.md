@@ -1,7 +1,7 @@
 # Turbofan Engine Prognostics
 
 **Remaining Useful Life Estimation Using Machine Learning & Deep Learning**  
-ESILV · Aerospace & Defense · Academic year 2026–2027 · Group ASD1
+ESILV · Aerospace & Defense · Academic year 2026–2027 · Anna GOMES, Eden ELFASSY, Jeongbin PAE, Sébastien FRAYSSE
 
 ![Turbofan cutaway with a fan, compressor and turbine connected to schematic sensor histories and a remaining useful life estimate](assets/readme/turbofan-engine-prognostics.svg)
 

@@ -1,0 +1,662 @@
+% Group report (Anna Gomes, Eden Elfassy, Jeongbin Pae, Sebastien Fraysse), Machine Learning project 2026-2027.
+% Compile from report/:  latexmk -pdf Report_Group_GOMES-ELFASSY-PAE-FRAYSSE.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,top=20mm,bottom=21mm,left=23mm,right=23mm]{geometry}
+\usepackage{amsmath,amsfonts,booktabs,graphicx,url,array}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[section]{placeins}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Remaining Useful Life Prediction of Turbofan Engines (NASA C-MAPSS FD001)},
+  pdfauthor={Anna Gomes, Eden Elfassy, Jeongbin Pae, Sebastien Fraysse}}
+\graphicspath{{figures/}{./}}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\topfraction}{.9}
+\renewcommand{\bottomfraction}{.8}
+\renewcommand{\textfraction}{.08}
+\renewcommand{\floatpagefraction}{.75}
+\newcommand{\ci}[2]{\ensuremath{[#1,\,#2]}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{\textbf{Remaining Useful Life Prediction of Turbofan Engines\\from Sensor Time Series (NASA C-MAPSS FD001)}}
+\author{Anna \textsc{Gomes} \and Eden \textsc{Elfassy} \and Jeongbin \textsc{Pae} \and S\'ebastien \textsc{Fraysse}}
+\date{Aerospace and Defense major, ESILV\\Machine Learning project, 2026--2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We predict how many cycles a simulated turbofan engine has left before failure, using only its sensor history up to the current cycle. Four models are compared on NASA C-MAPSS FD001 with folds grouped by engine: linear regression, a tuned random forest, a stacked ensemble on 56 causal features, and a compact LSTM. Stacking has the lowest cross-validated error (\(13.07\pm1.45\) cycles on a target capped at 125) and the lowest error on the official test (RMSE 15.93 cycles, 95\% interval \ci{13.83}{17.98}, against uncapped labels). The LSTM is worse than stacking on the test by 2.08 cycles \ci{0.83}{3.43}. Our target of a cross-validated RMSE below 13 cycles was narrowly missed. The main weakness is the direction of the errors: between 26 and 75 cycles before failure, stacking predicts too much remaining life for 62\% of the cycles. These results hold for one simulated operating condition and one fault mode; they do not establish a maintenance rule.
+\end{abstract}
+
+\section{Business scope}
+\label{sec:scope}
+
+Prognostics estimates the remaining useful life (RUL) of a component. For an aircraft engine, a reliable estimate allows maintenance to be planned before failure, instead of on a fixed schedule or after a breakdown. Real run-to-failure records are rare, because fleets are seldom instrumented until failure and operators rarely publish such data \cite{saxena2008cmapss}. NASA's C-MAPSS simulation provides them for a fleet of turbofan engines \cite{saxena2008cmapss}. The topic is directly linked to our Aerospace and Defense major: we follow a course on aircraft propulsion, and this project applies machine learning to the health monitoring of the turbofan engines studied there.
+
+The two ways of being wrong do not cost the same. An \emph{early} prediction sends an engine to the workshop too soon and wastes useful life. A \emph{late} prediction announces more life than remains, so acting on it can mean flying past the failure point, with an unplanned removal or secondary damage. A useful model must therefore be accurate and, above all, rarely and only slightly late when failure is near.
+
+Our research question is: \emph{using only an engine's sensor history up to the current cycle, how accurately can its RUL be predicted on unseen engines, while keeping late predictions rare?} A second, narrower question follows: does a model that reads the order of recent cycles, an LSTM, improve on models fed with hand-built summaries of the same history?
+
+\section{Problem formalisation}
+\label{sec:formal}
+
+\subsection{Learning task}
+
+The task is supervised regression on multivariate time series. Engine \(i\) is observed for cycles \(t=1,\ldots,T_i\), where \(T_i\) is its failure cycle. Its true RUL is \(y_{it}=T_i-t\). A model \(f\) receives features computed from the measurements \(x_{i,1},\ldots,x_{i,t}\) only, and returns one estimate \(\hat y_{it}\) in cycles. It is trained on the piecewise-linear target \(\min(y_{it},125)\), because sensors barely move far from failure; Section~\ref{sec:m1-target} gives the evidence. Such capped targets are common practice on C-MAPSS \cite{heimes2008rnn,li2018dcnn}.
+
+\subsection{Metrics}
+
+Let \(e=\hat y-y\) be the signed error, positive when the prediction is late. The primary metric is the root mean squared error (RMSE), in cycles. The secondary metric is the NASA score \cite{saxena2008cmapss}, a sum over predictions that penalises late errors more:
+\[
+S=\sum_{e<0}\left(\mathrm{e}^{-e/13}-1\right)+\sum_{e\ge0}\left(\mathrm{e}^{\,e/10}-1\right).
+\]
+The original paper states that late predictions must be penalised more, but prints the two constants in the opposite order; we use the order that agrees with its text. Both metrics are read with the mean signed error (bias) and the share of late predictions, by range of true RUL.
+
+\subsection{Reporting conventions}
+\label{sec:conventions}
+
+The following conventions apply throughout the report. Two scores are compared only when these conventions match, or when the difference is stated.
+
+\begin{description}
+\setlength{\itemsep}{2pt}
+\item[Clipping.] Sections~\ref{sec:m1} to~\ref{sec:m3} study each model on its raw predictions. The final comparison of Sections~\ref{sec:m4} and~\ref{sec:comparison} replaces negative predictions by zero, \(\max(\hat y,0)\), since a negative RUL has no meaning. Among the four final models, this changes only the linear baseline, from 18.07 to 17.00 cycles; the fold means of the random forest and of stacking are the same to two decimals (Section~\ref{sec:clipping}).
+\item[Averaging.] ``Fold mean'' is the mean of the five fold RMSEs. ``Pooled'' is one RMSE over all 20{,}631 out-of-fold rows, which gives more weight to long-lived engines. Paired bootstrap differences and all scores restricted to a RUL range are pooled; other cross-validation scores are fold means unless stated.
+\item[Spread.] \(\pm\) is the sample standard deviation over five folds (divisor \(n-1\)).
+\item[Target.] Cross-validation scores use the capped target on every cycle, unless ``true RUL'' is written. Official test scores use the uncapped label at one cycle per engine. The two are not directly comparable.
+\end{description}
+
+All 95\% confidence intervals come from 2{,}000 bootstrap draws that resample whole engines, because cycles of one engine are not independent.
+
+\subsection{Overview of the report}
+
+Table~\ref{tab:map} lists the main methodological points and where each one is treated.
+
+\begin{table}[ht]
+\centering
+\caption{Main methodological points, where they are treated, and the short answer.}
+\label{tab:map}
+\small
+\begin{tabular}{@{}L{0.25\linewidth}L{0.09\linewidth}L{0.58\linewidth}@{}}
+\toprule
+Topic & Section & Short answer\\
+\midrule
+Missing values & \ref{sec:m1-quality} & None; no imputation.\\
+Outliers & \ref{sec:m1-quality} & Kept: they are end-of-life degradation.\\
+Imbalanced data & \ref{sec:m1-imbalance}, \ref{sec:m2-calibration} & 39.4\% of rows sit at the cap; strong weights are a trade-off, mild weights reduce late bias without a clear change in RMSE.\\
+Train/test split & \ref{sec:m1-protocol} & Five frozen folds grouped by engine; official test scored once, at the end.\\
+Algorithms, tuning & \ref{sec:m2}, \ref{sec:m3}, \ref{sec:m4} & Linear, Ridge, random forest, SVR, boosting, bagging, voting, stacking, LSTM.\\
+Over/underfitting & \ref{sec:fitting} & Linear underfits; default trees and the LSTM overfit.\\
+Comparison with baseline & \ref{sec:comparison} & Pooled RMSE falls from 17.02 to 13.13 cycles with stacking.\\
+Limitations & \ref{sec:discussion} & Late bias near failure, selection optimism, simulated data.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Data, preprocessing and validation protocol}
+\label{sec:m1}
+
+This section describes the data shared by all later models and fixes the protocol used to compare them. C-MAPSS FD001 simulates a fleet of turbofan engines under one operating condition (sea level) with one fault mode, high-pressure compressor degradation \cite{saxena2008cmapss,nasa_pcoe}. The training file follows 100 engines from normal operation to failure. The test file contains 100 other engines whose trajectories stop before failure, and a separate file gives their true RUL. Only the training file is used in this section. The two test files are read once, by a single evaluation function, after all modelling choices are frozen (Section~\ref{sec:m1-protocol}).
+
+\subsection{Data quality}
+\label{sec:m1-quality}
+
+The training file has 20{,}631 rows and 26 columns: engine identifier, cycle, three operational settings and 21 sensors. It has no missing values and no duplicated rows or (engine, cycle) pairs, so no imputation is needed. Every engine has contiguous cycles \(1,\ldots,T_i\). Lifetimes range from 128 to 362 cycles (median 199, mean 206.3, standard deviation 46.3).
+
+Seven columns hold a single value (\texttt{op\_setting\_3}, \texttt{s1}, \texttt{s5}, \texttt{s10}, \texttt{s16}, \texttt{s18}, \texttt{s19}). Sensor \texttt{s6} is near-constant: one value covers 98.0\% of rows, and the rare value never occurs in the last 20\% of an engine's life. Outliers were not removed. For each of the 14 remaining sensors, 88--100\% of the points outside the interquartile-range fences and 91.5--100\% of the points with \(|z|>3\) lie in the last 20\% of life, against a base rate of 20.2\%. These extreme values are end-of-life degradation, which is the signal a RUL model must learn.
+
+Two properties of the sensors shaped the features. First, single cycles are noisy: the median noise standard deviation is between \(1/3.8\) and \(1/7.7\) of the end-of-life drift, and the noise is almost uncorrelated between sensors (median absolute residual correlation 0.010 over 91 pairs). Second, engines start at different levels. On \texttt{s4} (T50), the mean of the first ten cycles ranges from 1394.4 to 1410.4 across engines, 4.1 times the median noise standard deviation. This matches the initial wear and manufacturing variation described for the data set \cite{saxena2008cmapss}. Twelve sensors drift in the same direction in all 100 engines. The two core-speed sensors \texttt{s9} and \texttt{s14} do not: they rise in only 70\% and 57\% of engines.
+
+\subsection{Target definition and RUL cap}
+\label{sec:m1-target}
+
+For engine \(i\) at cycle \(t\), the true RUL is \(y_{it}=T_i-t\). Models are trained on the piecewise-linear target \(\min(y_{it},125)\). To check where degradation becomes visible, each of the 12 direction-consistent sensors \(s\) was expressed against the engine's first 30 cycles and signed by its drift direction \(d_s\in\{+1,-1\}\). Their average defines an exploratory health index (HI):
+\[
+\mathrm{HI}_{it}=\frac{1}{12}\sum_{s=1}^{12} d_s\,\frac{x_{s,it}-\mu_{s,i}}{\sigma_{s,i}} .
+\]
+The fleet median HI is 0.09 at RUL 200, 0.16 at RUL 150, 0.40 at RUL 125, 1.99 at RUL 50 and 5.91 at failure. Far from failure the sensors are almost flat, so they cannot tell an engine with 150 cycles left from one with 300. An uncapped target would ask the model to explain this lifetime variance, which the sensors barely show at that stage.
+
+For each engine, the drift onset is the RUL from which its smoothed HI stays more than \(k\) baseline standard deviations above its early-life level until failure. With \(k=3\), the median onset is 130 cycles (interquartile range 108--156, 10th--90th percentiles 94--184). It shifts to 139 and 120 for \(k=2\) and \(k=4\), and stays between 128.5 and 133 when computed on each of the five training folds (Figure~\ref{fig:m1-cap}). We chose a cap of 125, inside this range. Piecewise-linear targets are common for C-MAPSS; for example, Wang and Zhao use a threshold of 130 on FD001 \cite{wang2022multiscale}.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth]{m1_cap_onset.png}
+  \caption{Left: fleet median and interquartile band of the health index against RUL. Right: per-engine drift onset for \(k=3\) (100 training engines). Dotted lines mark caps of 125 and 130.}
+  \label{fig:m1-cap}
+\end{figure}
+
+No single cap fits every engine, so the value is a compromise. With a cap of 125, 38.9\% of rows are capped and the target standard deviation falls from 68.9 to 41.7 cycles. For 54\% of engines drift is detectable before the target starts to decrease, so some early information is discarded. For the others, the target decreases for a median of 18.5 cycles while the sensors are still flat. A cap of 90 would discard early information for 92\% of engines, and a cap of 160 would lengthen the flat stretch to 42 cycles. The cap is a target-informed choice made on all training engines. Because its estimate is stable across folds, the resulting optimism is small; Section~\ref{sec:m2-calibration} re-tests the cap as a hyperparameter inside the folds.
+
+\subsection{Target imbalance}
+\label{sec:m1-imbalance}
+
+Each engine contributes one row per RUL value, so every RUL value below 128 has exactly 100 rows and no engine dominates the critical region. The imbalance is between RUL ranges: after capping, 39.4\% of rows share the value 125.
+
+Its effect was measured with a leakage-safe probe: linear regression and histogram gradient boosting on the 14 raw sensors, validated on engine-level folds. Predictions are pulled towards the cap (Figure~\ref{fig:m1-errors}). Below RUL 100 the mean error \(\hat y-y\) is positive, a late prediction, which is the dangerous direction; in RUL 26--50 it is \(+20.5\) cycles for the linear model and \(+11.9\) for boosting. Above RUL 100 the bias is negative. Inverse-frequency sample weights, computed inside each training fold, are a trade-off rather than a gain: they cut the NASA score per row of boosting, computed on all rows against the capped target, by 38\% (14.57 to 9.10), but raise its RMSE on healthy rows (\(\mathrm{RUL}\ge125\), capped target) from 14.83 to 20.23 cycles. Weighting is therefore kept as an option, and errors are always reported by RUL range.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth,trim=0 0 0 24bp,clip]{m1_error_by_rul.png}
+  \caption{Out-of-fold RMSE (left) and mean signed error (centre) by true RUL range, for the raw-sensor probe (hgb: histogram gradient boosting); positive bias means late. Right: boosting predictions against true RUL, flattening at the cap.}
+  \label{fig:m1-errors}
+\end{figure}
+
+\subsection{Feature selection}
+\label{sec:m1-selection}
+
+Columns were removed with rules that do not use the target (Table~\ref{tab:m1-dropped}), which avoids selection leakage. The two operational settings vary only as noise around the single FD001 condition: their lag-1 autocorrelation lies within the white-noise band, against 0.52--0.82 for the sensors, and their absolute correlation with any sensor is at most 0.018. Sensors \texttt{s9} and \texttt{s14} are nearly collinear (\(r=0.963\)). Their variance inflation factors are 17.8 and 17.3, and dropping either one brings the other to 1.9. All other sensors stay between 2.3 and 6.0.
+
+\begin{table}[tbp]
+\centering
+\caption{Columns removed from the 3 settings and 21 sensors. Thirteen sensors remain: \texttt{s2}, \texttt{s3}, \texttt{s4}, \texttt{s7}, \texttt{s8}, \texttt{s9}, \texttt{s11}, \texttt{s12}, \texttt{s13}, \texttt{s15}, \texttt{s17}, \texttt{s20}, \texttt{s21}.}
+\label{tab:m1-dropped}
+\begin{tabular}{p{0.36\linewidth}lp{0.33\linewidth}}
+\toprule
+Columns & Reason & Evidence\\
+\midrule
+\texttt{op\_setting\_3}, \texttt{s1}, \texttt{s5}, \texttt{s10}, \texttt{s16}, \texttt{s18}, \texttt{s19} & constant & one unique value\\
+\texttt{s6} & near-constant & one value in 98.0\% of rows\\
+\texttt{op\_setting\_1}, \texttt{op\_setting\_2} & white noise & autocorrelation \(\approx0\), \(|r|\le0.018\) with sensors\\
+\texttt{s14} & redundant with \texttt{s9} & \(r=0.963\), VIF \(17.3\to1.9\)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Correlations with the target were used only as a check. Spearman correlation is the primary measure because the sensor--RUL relation is monotonic but convex. Its ranking is identical across the five training folds apart from two near-ties. Sensor \texttt{s9} has a weak pooled Spearman correlation with RUL (0.322) but a strong one within each engine (median 0.75), with a sign that differs between engines. Cross-validation confirmed that it carries information: dropping both \texttt{s9} and \texttt{s14} raised validation RMSE by 1.24 cycles for linear regression and 2.45 for boosting, in five of five folds, while dropping \texttt{s14} alone changed it by \(+0.02\) and \(-0.01\). We therefore kept \texttt{s9} and removed \texttt{s14}.
+
+A principal component analysis of the standardised sensors gives a first component that explains 64.3\% of the variance. All 12 direction-consistent sensors load on it with similar weights, and its Spearman correlation with RUL (\(-0.765\)) exceeds that of the best single sensor (\(-0.718\)). The second component (15.0\%) is the \texttt{s9}/\texttt{s14} axis, and seven components are needed for 90\%. PCA was not included in the default pipeline: once \texttt{s14} is removed the remaining collinearity is moderate, tree models are insensitive to it, and components would lose the link between a prediction and named sensors.
+
+\subsection{Feature construction}
+\label{sec:m1-features}
+
+For each selected sensor \(s\), engine \(i\) and cycle \(t\), the model input is
+\[
+f_{s,it}=\frac{1}{|W_t|}\sum_{u\in W_t}\bigl(x_{s,iu}-b_{s,iu}\bigr),\qquad W_t=\{\max(1,t-9),\ldots,t\},
+\]
+where \(b_{s,iu}\) is the mean of the engine's first \(\min(u,20)\) cycles. The baseline subtraction removes the engine's own starting level, and the trailing 10-cycle mean reduces noise. Both steps use only the current and past cycles of the same engine, so they learn nothing from other engines and can be applied to a truncated test trajectory. Two tests check this. Features of one engine computed alone equal its rows in the full transform, and cutting off the end of an engine does not change the features of the remaining cycles; both differences are exactly zero. A \texttt{StandardScaler} is then fitted on the training engines of each fold only, inside a scikit-learn pipeline.
+
+\subsection{Validation protocol and metrics}
+\label{sec:m1-protocol}
+
+All model comparisons use five folds of 20 engines, grouped by engine: every engine is validated exactly once and never appears on both sides of a split. A row-level split leaks. Consecutive cycles are near-duplicates, each engine has its own signature, and recognising an engine reveals its lifetime. Table~\ref{tab:m1-leak} shows the effect. With a random row split, the nearest training row of 98.4\% of validation rows belongs to the same engine, typically one cycle away. Linear regression, which cannot memorise engines, barely changes, but flexible models look much better than they are. The row split even ranks \(k\)-nearest neighbours first, although it is the worst model on unseen engines. The fold assignment is frozen in \texttt{data/folds.csv}, because \texttt{GroupKFold} does not assign engines identically across scikit-learn versions: with version 1.8.0, 30 of the 100 engines fall in a different fold.
+
+\begin{table}[tbp]
+\centering
+\caption{Validation RMSE in cycles (capped target, trailing 10-cycle mean without baseline) under a random row split and under engine-level folds.}
+\label{tab:m1-leak}
+\begin{tabular}{lrr}
+\toprule
+Model & Row split & Engine folds\\
+\midrule
+Linear regression & 21.50 & 21.72\\
+Histogram gradient boosting & 14.97 & 19.66\\
+\(k\)-nearest neighbours (\(k=5\)) & 8.26 & 22.35\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The final evaluation refits the frozen pipeline on the 100 training engines, builds the test features with the same causal step, predicts once per test engine at its last observed cycle, sets negative predictions to zero and compares the prediction with the true, uncapped RUL. Errors are reported with the RMSE and the NASA score of the PHM08 challenge \cite{saxena2008cmapss}. For a signed error \(e=\hat y-y\), the NASA score sums \(\exp(e/10)-1\) for \(e\ge0\) and \(\exp(-e/13)-1\) for \(e<0\), so it penalises late predictions more: a late error costs 1.38 times an early error of the same size at 5 cycles and 3.22 times at 50 cycles. Because RMSE ignores the direction of errors, results are also reported with the mean signed error, the share of late predictions and all metrics by RUL range.
+
+\subsection{Effect of preprocessing and model capacity}
+\label{sec:m1-capacity}
+
+Table~\ref{tab:m1-ablation} compares feature settings with two reference models: linear regression (low capacity) and gradient boosting with default settings (high capacity). The per-engine baseline is the decisive step. At equal smoothing, it lowers validation RMSE from 21.72 to 18.07 for the linear model and from 19.66 to 14.72 for boosting, well beyond the fold standard deviation. Smoothing alone makes boosting worse (18.72 to 19.66), because smoothed raw levels make each engine easier to memorise; after baseline subtraction it adds less than one fold standard deviation. The linear model underfits: training and validation errors are close, and its error near failure stays high (23.29 for \(\mathrm{RUL}\le30\)). Default boosting overfits, with a training error of 8.02 against 14.72 in validation, but remains the better model on unseen engines. The setting \(w=10\), \(k=20\) was kept for the following sections. It was chosen among six candidates on the validation folds, so its score is slightly optimistic, and windows of 10 and 20 or baselines of 20 and 40 cycles cannot be distinguished with five folds.
+
+\begin{table}[tbp]
+\centering
+\caption{Engine-level cross-validation on the capped target, 13 sensors. RMSE in cycles; \(\pm\) is the standard deviation over the five folds. \(w\): trailing window; \(k\): baseline cycles (--- for none). NASA / row: NASA score per row over all rows, against the capped target. Predictions are not clipped at zero (Section~\ref{sec:conventions}).}
+\label{tab:m1-ablation}
+\begin{tabular}{llrrrr}
+\toprule
+Model & Setting & Train & Validation & Val.\ \(\mathrm{RUL}\le30\) & NASA / row\\
+\midrule
+Linear regression & \(w=1\), \(k\): --- & 21.49 & \(21.68\pm1.55\) & 20.94 & 9.73\\
+                  & \(w=10\), \(k\): --- & 21.45 & \(21.72\pm1.61\) & 21.30 & 10.12\\
+                  & \(w=10\), \(k=20\) & 17.52 & \(18.07\pm0.93\) & 23.29 & 5.91\\
+\midrule
+Gradient boosting & \(w=1\), \(k\): --- & 16.35 & \(18.72\pm0.77\) & 11.00 & 14.24\\
+                  & \(w=10\), \(k\): --- & 12.02 & \(19.66\pm0.85\) & 11.26 & 20.50\\
+                  & \(w=1\), \(k=20\) & 11.88 & \(15.56\pm1.24\) & 11.32 & 5.50\\
+                  & \(w=10\), \(k=20\) & 8.02 & \(14.72\pm1.76\) & 10.86 & 4.40\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Limitations}
+\label{sec:m1-limits}
+
+The capped target keeps predictions close to or below 125: the random forest cannot exceed it, and the largest out-of-fold predictions of the other final models are 131.0 (linear), 128.2 (stacking) and 137.6 cycles (LSTM). Test engines cut far from failure therefore tend to be under-predicted, and the test error against the true RUL is expected to be higher than the capped cross-validation error. Row-level validation scores every cycle, whereas the test scores one cut per engine, so cross-validation is not an estimate of the test score. The cap and the feature setting were chosen with all training engines, which adds a small optimism. The baseline assumes that every test trajectory starts at cycle 1 in a healthy state, as the data description states, and the 10-cycle window assumes test trajectories are long enough; the test file was not opened to check this before the final evaluation (Section~\ref{sec:discussion}). Finally, this section reports fold standard deviations only; the following sections add bootstrap confidence intervals over engines.
+
+\section{Standard models, tuning and calibration}
+\label{sec:m2}
+
+This section asks how far standard regressors can go with the 13 features of Section~\ref{sec:m1-features}, and whether the choices left open above (cap, sample weights, sensor \texttt{s14}) should change. All scores are out-of-fold on the five frozen engine folds. Predictions are not clipped, so the linear baseline is 18.07 here.
+
+\subsection{Algorithms and search protocol}
+
+Four families with different inductive biases were compared. \emph{Linear regression} and \emph{Ridge} fit one global hyperplane; they are stable but cannot follow accelerating degradation. A \emph{random forest} averages many decision trees grown on bootstrap samples, which reduces variance; its output is an average of training targets, so it can neither extrapolate nor leave the interval \([0,125]\). \emph{Support vector regression} (SVR) with a Gaussian kernel gives a smooth non-linear function; it needs standardised inputs and is slow on many rows. \emph{Histogram gradient boosting} fits small trees one after the other to the remaining error; it has high capacity and can memorise training engines.
+
+Each family was tuned by random search (30 candidates for Ridge, 15 for the forest, 15 for SVR, 20 for boosting). Scaling is refitted inside each training fold, and every candidate is scored on the five engine folds. The selected settings limit capacity compared with the defaults: at least 15 rows per leaf and depth 10 for the forest, 7 leaves and at least 100 rows per leaf for boosting.
+
+\begin{table}[ht]
+\centering
+\caption{Standard models on the 13 features of Section~\ref{sec:m1-features}, capped target, engine-level cross-validation, no clipping. RMSE in cycles. Bias and late share are computed on rows with true RUL 26--75.}
+\label{tab:m2-models}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Model & Train & Validation & \(\mathrm{RUL}\le30\) & Bias & Late (\%)\\
+\midrule
+Linear regression (baseline) & 17.52 & \(18.07\pm0.93\) & 23.29 & \(+16.62\) & 81.4\\
+Random forest, default & 2.73 & \(14.55\pm1.81\) & 10.78 & \(+4.42\) & 59.1\\
+Boosting, default & 8.02 & \(14.72\pm1.76\) & 10.86 & \(+4.38\) & 57.6\\
+SVR, initial (\(C=10\), \(\varepsilon=1\)) & 12.66 & \(14.60\pm1.60\) & 10.78 & \(+3.58\) & 56.5\\
+\midrule
+Ridge, tuned & 17.64 & \(17.89\pm0.82\) & 22.86 & \(+17.24\) & 82.2\\
+Random forest, tuned & 9.98 & \(\mathbf{13.97\pm1.59}\) & 10.42 & \(+5.75\) & 64.6\\
+Boosting, tuned & 12.41 & \(14.13\pm1.55\) & 10.83 & \(+5.58\) & 62.8\\
+SVR, tuned (\(C=5\), \(\varepsilon=0.5\)) & 13.01 & \(14.59\pm1.52\) & 10.55 & \(+3.74\) & 56.8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:m2-models} shows three things. First, the linear model is limited by its form: its training error is almost as high as its validation error, and regularising it (Ridge) changes the latter by only 0.18 cycle. Second, tuning removes most of the overfitting: the gap between training and validation falls from 11.8 to 4.0 cycles for the forest, while validation improves by only 0.6. Third, the three tuned non-linear models are close. The paired bootstrap separates the forest from SVR (\(-0.62\) cycles, \ci{-0.90}{-0.33}) but not from boosting (\(-0.16\), \ci{-0.44}{0.08}). The forest is kept as the reference of this section for its lowest mean, not because it is proven best. Its difference from the linear baseline is \(-4.05\) cycles \ci{-4.96}{-3.16} without clipping; Section~\ref{sec:clipping} shows that about one cycle of this gain comes from the negative predictions of the linear model.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth,trim=0 0 0 21.5bp,clip]{m2_calibration_learning_curve.png}
+  \caption{Left: mean out-of-fold prediction against true RUL; above the diagonal, predictions are late. ``Tuned'' models are those of Table~\ref{tab:m2-models}; M1 is the linear baseline. Right: learning curve of the tuned random forest, RMSE in cycles on the capped target.}
+  \label{fig:m2-calibration}
+\end{figure}
+
+The learning curve in Figure~\ref{fig:m2-calibration} is nearly flat: validation error changes little between 20\% and 100\% of the training rows. With these features, more engines of the same kind would probably not help much. This points towards better features rather than more tuning.
+
+\subsection{Cap and sample weights}
+\label{sec:m2-calibration}
+
+\paragraph{Cap.} Comparing caps on the capped RMSE would be misleading: it falls from 13.97 to 9.34 between caps 125 and 90, mainly because the target varies less. Caps were therefore compared against the true RUL on rows that they can predict (Table~\ref{tab:m2-cap}).
+
+\begin{table}[ht]
+\centering
+\caption{Effect of the cap on the tuned random forest, no clipping. The capped RMSE is a fold mean against each model's own capped target; the other columns are pooled and use the true RUL.}
+\label{tab:m2-cap}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Cap & Capped RMSE & RMSE, \(\mathrm{RUL}\le30\) & RMSE, \(\mathrm{RUL}\le110\) & Bias, 26--75 & NASA/row, \(\mathrm{RUL}\le90\)\\
+\midrule
+90  & 9.34  & 10.36 & 14.17 & \(+3.13\) & 2.40\\
+100 & 10.58 & 10.44 & 14.06 & \(+4.30\) & 2.92\\
+110 & 11.86 & 10.43 & 14.64 & \(+5.02\) & 3.54\\
+115 & 12.53 & 10.43 & 15.07 & \(+5.32\) & 3.92\\
+125 & 13.97 & 10.42 & 16.08 & \(+5.75\) & 4.78\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The error at \(\mathrm{RUL}\le30\) hardly depends on the cap (10.36 to 10.44). On rows with true RUL up to 110, moving the cap from 125 to 110 changes the RMSE by \(-1.44\) cycles \ci{-1.85}{-1.03}. The price is that the model can no longer predict above 110. Which cap is best therefore depends on how far from failure the engines are when they are scored, and this was unknown before the test. We kept 125, close to the threshold of 130 used in other published work (Section~\ref{sec:m1-target}). Moving to 110 after seeing the test labels would have been a form of leakage.
+
+\paragraph{Weights.} Two weightings were tested to reduce late errors: \(1+1.5\,\mathrm{e}^{-y/40}\), and a factor 2 for \(y\le60\). Both lower the bias in the 26--75 range: it changes by \(-1.11\) \ci{-1.21}{-1.01} and \(-1.75\) cycles \ci{-1.95}{-1.55}. Their effect on the capped RMSE is not distinguishable from zero (\(+0.09\) \ci{-0.11}{0.25} and \(+0.11\) \ci{-0.14}{0.32}). The inverse-frequency weights of Section~\ref{sec:m1-imbalance} were stronger and degraded healthy rows, but they were tested on another model (default boosting on raw sensors), so the two results are not a direct comparison. The weights were not carried into the later models, which is a missed opportunity discussed in Section~\ref{sec:discussion}.
+
+\paragraph{Sensor \texttt{s14}.} Adding it back lowers the fold mean from 13.97 to 13.78 and helps in four of five folds, but the paired interval touches zero (\(-0.17\), \ci{-0.36}{0.02}). It is therefore kept as a candidate for the richer feature set of Section~\ref{sec:m3}.
+
+\subsection{A test-like check, and its limits}
+
+Cross-validation scores every cycle, whereas the test scores one cut per engine. To approach that situation, one random cut per engine was drawn 1{,}000 times, uniformly from cycle 31 to failure. In this check only, predictions are clipped at zero and scored against the true RUL. On engines whose true RUL at the cut is at most 125, the median RMSE is 20.0 for the linear baseline (95\% of draws in \ci{18.0}{22.1}) and 16.3 for the tuned forest \ci{14.2}{18.6}. These ranges describe the draw of the cuts; they are not bootstrap intervals. The distribution of the cuts is an assumption, so these are orders of magnitude and not test estimates.
+
+All tuned scores in this section are slightly optimistic, because the same five folds selected the settings and scored them. A nested search would remove this bias at a much higher cost; it was not run.
+
+\section{Multiscale features and ensembles}
+\label{sec:m3}
+
+The tuned non-linear models of Section~\ref{sec:m2} stop between 13.97 and 14.59 cycles and leave a late bias of 3.7 to 5.8 cycles in the 26--75 range. A single 10-cycle mean describes the current level of a sensor, but not how fast it is moving or how unstable it has become. This section adds that information and then combines several models. Predictions are again not clipped.
+
+\subsection{Causal multiscale features}
+
+Let \(d_{s,it}=x_{s,it}-b_{s,it}\) be the deviation of sensor \(s\) from the engine's own baseline (Section~\ref{sec:m1-features}), and \(m^{(w)}\) its trailing mean over the last \(w\) cycles. Each of 14 sensors, the 13 selected ones and \texttt{s14}, is described by four quantities: the short-term level \(m^{(10)}\), the longer-term level \(m^{(30)}\), their difference \(m^{(10)}-m^{(30)}\) as a measure of recent drift, and the trailing 15-cycle standard deviation. This gives 56 features. They use current and past cycles only: truncating an engine at cycle 60 leaves its first 60 feature rows exactly unchanged.
+
+\begin{table}[ht]
+\centering
+\caption{Feature ablation at fixed hyperparameters, no clipping. RMSE in cycles: fold mean on the capped target, and pooled on \(\mathrm{RUL}\le30\). Boosting uses one fixed setting for all rows (learning rate 0.05, 15 leaves, at least 30 rows per leaf), which differs from the tuned model of Table~\ref{tab:m2-models}.}
+\label{tab:m3-ablation}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Random forest} & \multicolumn{2}{c}{Boosting}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Feature set & Features & RMSE & \(\mathrm{RUL}\le30\) & RMSE & \(\mathrm{RUL}\le30\)\\
+\midrule
+Base features & 13 & 13.97 & 10.42 & 14.23 & 10.75\\
+\quad with \texttt{s14} & 14 & 13.78 & 10.35 & 14.13 & 10.51\\
+Multiscale, 13 sensors & 52 & 13.69 & 9.82 & 13.57 & 9.44\\
+Multiscale, 14 sensors & 56 & 13.55 & 9.87 & 13.55 & 9.34\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For the forest, the 56 features bring a small gain whose interval excludes zero: the pooled RMSE changes by \(-0.40\) cycles \ci{-0.68}{-0.13}. For boosting, the fold mean falls from 14.23 to 13.55, and the RMSE near failure from 10.75 to 9.34; no paired interval was computed between these two boosting models. Linear models hardly benefit: a tuned Ridge on the same 56 features reaches 17.67, a paired difference of \(-0.40\) \ci{-0.77}{-0.01} from the linear baseline.
+
+\paragraph{Feature selection.} With 56 correlated inputs, pruning seemed natural. A forest-based selector was placed inside the pipeline, so that it only saw training engines. Hyperparameters were fixed at those of the tuned SVR of Table~\ref{tab:m2-models} and of the boosting model of Table~\ref{tab:m3-ablation}. The selector kept 5.2 features on average before SVR and 8.2 before boosting, and made both worse: 13.52 to 15.34 for SVR, and 13.55 to 14.71 for boosting. All 56 features were kept. This result only shows that \emph{strong} pruning hurts, since moderate pruning was not tested.
+
+\subsection{Tuning and ensembles}
+
+Four base models were tuned by grid search on the engine folds. Three kinds of ensemble were then built. \emph{Bagging} averages 15 copies of the tuned SVR trained on resampled rows. \emph{Voting} averages the predictions of boosting, forest and SVR. \emph{Stacking} trains a second model, here a Ridge regression with non-negative weights, on the predictions of boosting, forest, SVR and Ridge. This second level is where leakage can return: by default, scikit-learn produces its training inputs with a split by rows. We replaced it with inner folds grouped by engine, so the second-level model only learns from predictions made on unseen engines.
+
+\begin{table}[ht]
+\centering
+\caption{Models on the 56 features, capped target, no clipping. RMSE in cycles (fold mean, and pooled for \(\mathrm{RUL}\le30\)). Bias is computed on rows with true RUL 26--75. The last column is the paired difference in pooled RMSE from the tuned random forest of Table~\ref{tab:m2-models}, with its 95\% interval.}
+\label{tab:m3-models}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model & RMSE & \(\mathrm{RUL}\le30\) & Bias & Difference\\
+\midrule
+Ridge (\(\alpha=500\)) & 17.67 & 22.56 & \(+16.79\) & \(+3.65\) \ci{2.51}{4.82}\\
+Random forest (depth 12) & 13.55 & 9.85 & \(+5.62\) & \(-0.41\) \ci{-0.70}{-0.11}\\
+SVR (\(C=10\), \(\varepsilon=0.5\)) & 13.48 & 10.57 & \(+5.35\) & \(-0.52\) \ci{-1.31}{0.28}\\
+Boosting (rate 0.03, 200 trees) & 13.45 & 9.28 & \(+4.91\) & \(-0.51\) \ci{-1.09}{0.14}\\
+\midrule
+Bagged SVR & 13.50 & 10.70 & \(+5.36\) & \(-0.51\) \ci{-1.29}{0.29}\\
+Voting, weighted & 13.12 & 9.35 & \(+5.27\) & \(-0.85\) \ci{-1.33}{-0.34}\\
+Voting, uniform & 13.08 & 9.40 & \(+5.29\) & \(-0.89\) \ci{-1.39}{-0.37}\\
+Stacking & \textbf{13.07} & 9.28 & \(+5.47\) & \(-0.91\) \ci{-1.48}{-0.33}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=.93\linewidth]{Report_Group_GOMES-ELFASSY-PAE-FRAYSSE_fig4.pdf}
+  \caption{Paired 95\% intervals of the RMSE difference from the tuned random forest of Table~\ref{tab:m2-models}. Top: same forest with richer features. Bottom: tuned models and ensembles on the 56 features. Filled blue markers: the interval excludes zero. Number of features in parentheses. Ridge (off the scale) and weighted voting are only in the table.}
+  \label{fig:m3-paired}
+\end{figure}
+
+Combining \emph{different} models is what helps (Table~\ref{tab:m3-models}, Figure~\ref{fig:m3-paired}). Among the single models, only the forest improves with an interval that excludes zero, by 0.41 cycle; Ridge is clearly worse. Voting and stacking gain about 0.9 cycle. Bagging the SVR brings nothing (13.50 against 13.48), which is consistent with bagging being most useful for unstable models. Stacking has the lowest mean, but it is 0.01 cycle ahead of a plain average of three models; no interval was computed between the two, and such a gap has no practical meaning. Stacking is used in the final comparison because it has the best score, knowing that uniform voting would be a simpler choice with almost the same score.
+
+The ensembles did not solve the problem that matters most for maintenance. Stacking is still late on 62.0\% of the rows in the 26--75 range, with a bias of \(+5.47\) cycles, against 64.6\% and \(+5.75\) for the forest of Section~\ref{sec:m2}. Accuracy improved, but mid-life optimism hardly did.
+
+\section{Temporal deep learning for remaining useful life}
+\label{sec:m4}
+
+This experiment tested whether a compact long short-term memory (LSTM) model improves remaining useful life (RUL) prediction over the group's tabular baselines on NASA C-MAPSS FD001. C-MAPSS simulates run-to-failure engine degradation \cite{saxena2008cmapss}. Zheng et al.\ \cite{zheng2017lstm} motivated the use of recurrent memory for multivariate prognostics. Our implementation uses one small recurrent layer with the group's own preprocessing and evaluation protocol.
+
+\subsection{Sequence representation and regression model}
+
+For training engine \(i\), let \(T_i\) be its observed failure cycle and \(t\) the prediction cycle. We define true RUL \(y_{it}=T_i-t\) and train on the capped, scaled target \(\tilde y_{it}=\min(y_{it},125)/125\). The 13 features of Section~\ref{sec:m1-features} are trailing 10-cycle means of sensor deviations from a causal per-engine baseline. The baseline uses the available history through cycle 20 and then freezes at the first 20-cycle mean. Each fit standardises the 13 channels using the corresponding fitting engines' unpadded feature rows only.
+
+Let \(z_{it}\in\mathbb R^{13}\) be the standardised feature row. The sequence at \(t\) is
+\[
+X_{it}=(z_{i,\max(1,t-19)},\ldots,z_{i,\max(1,t-1)},z_{it})\in\mathbb R^{20\times13}.
+\]
+Repeated first rows supply left-padding for early endpoints. Windows stay within each engine and end at the cycle that supplies the target. Engine ID, cycle, and future failure information are excluded from the input.
+
+The LSTM has one forward layer with \(H=32\) hidden units. At step \(s\), its input, forget, output and candidate values \((i_s,f_s,o_s,g_s)\) come from affine maps of the current row and previous hidden state, with sigmoid activations for the three gates and tanh for the candidate. The cell and hidden state update as
+\[
+c_s=f_s\odot c_{s-1}+i_s\odot g_s,\qquad
+h_s=o_s\odot\tanh(c_s),\qquad \widehat{\tilde y}_{it}=w^\top h_{20}+b .
+\]
+The four transformations, each with input and recurrent biases, have
+\(4H(13+H+2)=6016\) parameters. The scalar head adds \(H+1=33\), for \textbf{6049 trainable parameters}. At evaluation the output is multiplied by 125 to return to cycles. All models use a common lower clip of zero.
+
+\subsection{Engine-level training and evaluation}
+
+The fixed design used mean squared error (MSE), Adam at learning rate \(10^{-3}\), batch size 64, at most 40 epochs, patience 5 and seed 42. A 20-cycle window gives a short, fixed history with low CPU cost. The single recurrent layer and width 32 limit complexity, and MSE aligns epoch selection with the primary development metric, capped RMSE. These values specify an engineering starting configuration.
+
+For outer fold \(k\), 20 engines were held out. The next frozen fold, \((k+1)\bmod 5\), supplied inner validation, leaving 60 engines for fitting and scaling. Minimum inner-validation MSE selected the epoch. A fresh model and scaler were then fitted using all 80 outer-training engines for that epoch count, and the 20 outer engines were scored. The selected epochs were \(9,6,1,6,4\). Training RMSE in Figure~\ref{fig:m4-curves} aggregates minibatch errors during updates. Validation RMSE uses end-of-epoch weights.
+
+The comparisons use the linear regression of Section~\ref{sec:m1}, the tuned random forest of Section~\ref{sec:m2}, and the stack of Section~\ref{sec:m3} with its 56 causal multiscale descriptors. The stack uses grouped inner out-of-fold base-model predictions to train its Ridge meta-estimator. All four models use identical endpoints and target definitions within each evaluation. The official evaluation refitted each frozen model on the 100 training engines, used six LSTM epochs (the median of the five selected counts), and scored one prediction against the uncapped label at each of the 100 official last-observed cycles.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=.87\linewidth]{m4_science_learning_curves.pdf}
+  \caption{Inner-validation learning curves on capped RUL for the five outer folds. The dots mark minimum validation MSE in each run, equivalently minimum validation RMSE.}
+  \label{fig:m4-curves}
+\end{figure}
+
+\subsection{Development and independent test results}
+
+In this section, ``development'' means the cross-validation on the 100 training engines.
+Table~\ref{tab:m4-development} separates the mean of the five fold RMSEs from RMSE calculated after pooling all 20,631 out-of-fold rows. The latter weights engines in proportion to their numbers of evaluated cycles. The LSTM improved on linear regression but trailed the random forest and stacking on mean capped RMSE.
+Linear regression scores 17.00 here and 18.07 in the previous sections because negative predictions are clipped at zero here; Section~\ref{sec:clipping} quantifies this effect.
+
+\begin{table}[tbp]
+\centering
+\caption{Development RMSE in cycles. Fold variability is the sample standard deviation over five folds.}
+\label{tab:m4-development}
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Capped target} & \multicolumn{2}{c}{Uncapped target}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & Fold mean \(\pm\) SD & Pooled & Fold mean \(\pm\) SD & Pooled\\
+\midrule
+Linear regression & \(17.00\pm1.03\) & 17.02 & \(50.14\pm1.97\) & 50.17\\
+Random forest     & \(13.97\pm1.59\) & 14.04 & \(46.95\pm2.03\) & 46.98\\
+Stacking          & \(13.07\pm1.45\) & 13.13 & \(46.43\pm1.95\) & 46.47\\
+LSTM              & \(14.81\pm2.33\) & 14.95 & \(47.07\pm1.70\) & 47.09\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the official test, stacking had the lowest RMSE, MAE and NASA score (Table~\ref{tab:m4-official}). We used 2,000 paired engine bootstrap draws with seed 42. Each draw uses the same engines for both models and retains entire engine histories for development. Figure~\ref{fig:m4-paired} shows the paired differences. The official LSTM-minus-stacking RMSE difference was \(+2.081\) cycles, with a 95\% interval of \([0.834,3.429]\). The differences from linear regression (\(-0.850\), interval \([-2.664,0.848]\)) and random forest (\(+1.248\), interval \([-0.269,2.902]\)) were inconclusive by this criterion. These percentile intervals describe evaluation uncertainty conditional on the fitted models and include no adjustment for multiple comparisons or retraining variability.
+
+\begin{table}[tbp]
+\centering
+\caption{Official FD001 test on 100 matched last-cycle endpoints, with uncapped RUL labels. Lower values are preferable for all three metrics.}
+\label{tab:m4-official}
+\begin{tabular}{lrrrr}
+\toprule
+Model & RMSE (cycles) & MAE (cycles) & NASA score & Late (\%)\\
+\midrule
+Linear regression & 18.857 & 15.455 & 611.891 & 55\\
+Random forest     & 16.759 & 12.869 & 449.558 & 54\\
+Stacking          & \textbf{15.926} & \textbf{12.565} & \textbf{365.647} & 48\\
+LSTM              & 18.007 & 14.190 & 589.214 & 43\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth]{m4_science_paired_rmse.pdf}
+  \caption{Paired 95\% percentile intervals for pooled LSTM-minus-baseline RMSE. Positive values favour the named baseline. Development panels use all out-of-fold cycles; the official panel uses one endpoint per engine.}
+  \label{fig:m4-paired}
+\end{figure}
+
+\subsection{Error severity and failure modes}
+
+For signed error \(e=\hat y-y\), the NASA score sums \(\exp(e/10)-1\) for \(e\ge0\) and \(\exp(-e/13)-1\) for \(e<0\). The LSTM predicted late on 43\% of official engines compared with 48\% for stacking, yet its positive errors were larger. The median among late predictions was 12.99 cycles for the LSTM and 8.03 for stacking. The corresponding 90th percentiles were 33.69 and 26.12 cycles. Late errors contributed 421.92 points to the LSTM score and 212.08 to the stacking score.
+
+Official engine 40 supplies the largest positive LSTM error (Figure~\ref{fig:m4-failure}). At cycle 133 the true RUL was 28 cycles. The LSTM predicted 71.56 cycles, an overestimate of 43.56, whereas stacking predicted 56.78 cycles, an overestimate of 28.78. This case contributed 76.91 points, or 13.1\%, of the LSTM's official NASA score. Under a hypothetical scheduling policy that used the point prediction directly, such an overestimate could defer intervention beyond the simulated remaining life. This simulated example illustrates a failure mode without establishing a real-fleet maintenance threshold.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=.78\linewidth]{m4_science_official_engine40.pdf}
+  \caption{Official engine 40 was chosen by the largest positive LSTM residual. The dashed line marks its true RUL of 28 cycles. Its NASA penalty depends exponentially on the signed error.}
+  \label{fig:m4-failure}
+\end{figure}
+
+The global development NASA score was lower for the LSTM than for stacking (\(1.338\times10^9\) versus \(1.510\times10^9\)). The 8,131 rows with true RUL \(\ge125\) made up 39.4\% of the development endpoints and contributed 99.993\% of the LSTM score and 99.996\% of the stacking score. At high true RUL, training toward a target capped at 125 tends to create large negative errors and the exponential score amplifies them. Restricting the descriptive calculation to the common 12,500 rows below 125 reverses the ranking. The scores per endpoint were 7.12 for the LSTM and 4.28 for stacking. Only 11 official endpoints had true RUL \(\ge125\), and the official labels ranged from 7 to 145 cycles. The lower global development score therefore provides little evidence about performance near failure or operational safety.
+
+\subsection{Discussion and conclusion}
+
+In all five runs, final training RMSE fell below its value at the selected epoch while final validation RMSE rose, consistent with overfitting. Fold 2 selected epoch 1, whose training curve includes initial minibatch updates. The overlapping windows came from 60 independent inner-training engines per split and 80 engines per outer refit.
+
+The compact model and 20-cycle window may limit temporal representation. Stacking may benefit from engineered 30-cycle summaries and more tuning. The LSTM also optimises symmetric MSE. The experiment does not isolate these effects. The models of Sections~\ref{sec:m1} to~\ref{sec:m3} used some reported folds for selection, leaving optimism in their development scores. Official scoring compares the frozen configurations independently.
+
+Stacking gave the best official RMSE, MAE and NASA score. Larger positive errors outweighed the LSTM's lower late-error frequency. This comparison concerns the tested models and simulated FD001 endpoints.
+
+\section{Overall comparison}
+\label{sec:comparison}
+
+\subsection{Effect of clipping negative predictions}
+\label{sec:clipping}
+
+The same linear model scores \(18.07\pm0.93\) in Sections~\ref{sec:m1} to~\ref{sec:m3} and \(17.00\pm1.03\) in Section~\ref{sec:m4}. Data, folds, features, training and averaging are identical. The only difference is that negative predictions are replaced by zero in the second case (Table~\ref{tab:clipping}).
+
+\begin{table}[ht]
+\centering
+\caption{Linear baseline with and without clipping at zero. Same model and same out-of-fold predictions; RMSE in cycles.}
+\label{tab:clipping}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Linear regression & Raw predictions & Clipped at zero\\
+\midrule
+Capped RMSE, fold mean \(\pm\) SD & \(18.07\pm0.93\) & \(17.00\pm1.03\)\\
+Capped RMSE, pooled & 18.09 & 17.02\\
+RMSE at true \(\mathrm{RUL}\le30\) & 23.29 & 17.10\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Only 4.2\% of the predictions are negative, but 99.9\% of them occur at \(\mathrm{RUL}\le30\): the linear fit falls below zero as degradation accelerates. The random forest is not affected, because it averages non-negative targets, and the pooled RMSE of stacking is 13.13 with or without clipping.
+
+This matters when models are compared with the baseline. Measured with pooled RMSE, the gain over the linear baseline is 3.0 cycles for the random forest and 3.9 for stacking when all models are clipped, instead of 4.05 and 4.96 on raw predictions. The final comparison uses the clipped values, because all models are then treated alike and the official test applies the same rule.
+
+\subsection{Common comparison}
+
+\begin{table}[ht]
+\centering
+\caption{The four models under one protocol, all clipped at zero. Cross-validation: capped target, all cycles. Official test: uncapped labels, one cycle for each of 100 engines. Brackets are 95\% engine-bootstrap intervals of each model taken alone.}
+\label{tab:final}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Cross-validation RMSE} & \multicolumn{3}{c}{Official test}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+Model & Fold mean & Pooled & RMSE & NASA score & Late (\%)\\
+\midrule
+Linear & \(17.00\pm1.03\) & 17.02 \ci{15.98}{18.00} & 18.86 \ci{16.62}{21.18} & 612 \ci{436}{829} & 55\\
+Random forest & \(13.97\pm1.59\) & 14.04 \ci{12.48}{15.47} & 16.76 \ci{14.24}{19.47} & 450 \ci{287}{665} & 54\\
+Stacking & \(\mathbf{13.07\pm1.45}\) & \textbf{13.13} \ci{11.97}{14.21} & \textbf{15.93} \ci{13.83}{17.98} & \textbf{366} \ci{265}{487} & 48\\
+LSTM & \(14.81\pm2.33\) & 14.95 \ci{13.39}{16.50} & 18.01 \ci{15.71}{20.24} & 589 \ci{383}{845} & 43\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Stacking is first in every accuracy column of Table~\ref{tab:final}. How firmly this can be stated depends on the pair of models. Against the LSTM, the paired test difference excludes zero (Section~\ref{sec:m4}). Against the random forest, the test advantage is 0.83 cycle, no paired interval was computed on the test, and the individual intervals overlap widely. With 100 engines, the test supports ``stacking had the lowest error'', not ``stacking is proven better than the forest''. The paired evidence for that second statement comes from cross-validation only (\(-0.91\) \ci{-1.48}{-0.33}), where stacking was also selected.
+
+The gain over the linear model shrinks from 3.9 cycles in cross-validation to 2.9 on the test. The two protocols differ in target, in scored cycles and in engines, so this is not a measure of overfitting.
+
+\subsection{Where the errors are}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=.95\linewidth]{m4_science_official_rul_ranges.pdf}
+  \caption{Official test: RMSE and mean signed error by range of true RUL, with the number of engines per range. These groups are small, so differences within a range are descriptive.}
+  \label{fig:ranges}
+\end{figure}
+
+Figure~\ref{fig:ranges} qualifies the overall ranking. On the 43 test engines with a true RUL of at most 75 cycles, stacking and the random forest have almost the same RMSE: 12.10 against 11.92 cycles in the 0--25 range, 13.24 against 13.11 in 26--50, and 9.87 against 9.85 in 51--75. The lower overall RMSE of stacking comes from engines further from failure. What stacking does improve near failure is the direction of the error: its bias is \(+3.42\) against \(+5.54\) cycles in 0--25, and \(+3.71\) against \(+7.37\) in 26--50. The LSTM is clearly behind these two models there, with an RMSE of 14.99 and 19.23 in the first two ranges; only the linear model is worse (18.53 and 19.91).
+
+The picture is different for the direction of errors in cross-validation. Stacking is late on 59.5\% of the rows with true RUL 26--50 and 64.6\% of those with 51--75, against 50.3\% and 54.6\% for the LSTM. The most accurate model is therefore not the one that is late least often.
+
+All models underestimate the 11 engines at or beyond 125 cycles, with a bias of \(-23.2\) to \(-27.6\) cycles. This is the direct cost of the cap. It is an error on the safe side, and it concerns engines that need no action yet.
+
+\subsection{Overfitting and underfitting}
+\label{sec:fitting}
+
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\item \textbf{Underfitting.} The linear model has almost equal training and validation errors (17.52 and 18.07, not clipped), both high. Neither regularisation nor 56 features help much, which points to the linear form as the main limit.
+\item \textbf{Overfitting.} Default trees memorise engines (training 2.73, validation 14.55 for the forest). Larger leaves and shallower trees close most of the gap, but a difference of 4.0 cycles remains for the tuned forest.
+\item \textbf{LSTM.} In all five inner runs, training error kept falling after the selected epoch, while validation error ended higher than at that epoch. Early stopping on separate engines limited the damage, but the selected epochs vary from 1 to 9 and the fold spread is the largest of the four final models (2.33). The small number of independent engines (60 for epoch selection, 80 for the refit) may explain this instability.
+\item \textbf{Stacking.} Its training error was not recorded, so its gap cannot be reported.
+\end{itemize}
+
+\subsection{Were the objectives met?}
+
+\begin{table}[ht]
+\centering
+\caption{Objectives of the project specification and final results.}
+\label{tab:objectives}
+\small
+\begin{tabular}{@{}L{0.34\linewidth}L{0.45\linewidth}L{0.13\linewidth}@{}}
+\toprule
+Objective & Result (stacking) & Status\\
+\midrule
+Cross-validated RMSE below 13 cycles & \(13.07\pm1.45\) & Not met\\
+RMSE at least 28\% below the linear baseline & 27.7\% below 18.07 (not clipped); 23.1\% below 17.00 (clipped) & Not met\\
+NASA score below the baseline on the same folds & \(1.51\times10^9\) against \(2.27\times10^9\) overall; 4.28 against 7.59 per row for true RUL below 125 (both clipped, true RUL) & Met\\
+Fewer late predictions at true RUL 26--75 & 62.0\% of rows against 81.4\%; bias \(+5.47\) against \(+16.62\) cycles (not clipped) & Met, still high\\
+Test RMSE reported next to published results & 15.93, discussed below & Done\\
+Leakage-free pipeline, error analysis by RUL range & Grouped folds, scaling inside folds, test scored once & Met\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:objectives} sets the results against the objectives of our project specification. The first target was missed by 0.07 cycle, far less than the spread between folds. We still report it as missed. Trying further variants on the same folds until one crosses the line would only have added selection optimism. The NASA score over all cross-validation rows is listed because it was the stated objective, but more than 99.99\% of it comes from rows at or beyond the cap. The score below 125 cycles is the meaningful one.
+
+\paragraph{Published results.} A later comparison table \cite{arunan2024changepoint} lists a test RMSE of 16.14 on FD001 for the LSTM of Zheng et al.\ \cite{zheng2017lstm}. Our stacking (15.93) and LSTM (18.01) are of the same order. We do not claim to beat the published model: we only have this secondary source for its score and could not check its test protocol. The study that contains the table caps the test labels at 130 cycles. We score against uncapped labels, which run up to 145.
+
+\section{Limitations and discussion}
+\label{sec:discussion}
+
+\paragraph{The best model is still optimistic near failure.} In cross-validation, stacking is late on 64\% of the rows with true RUL of at most 25 cycles, with a mean error of \(+3.75\) cycles. Used directly as a maintenance date, its output would too often be too late. The failure on test engine 40 (Section~\ref{sec:m4}) is not specific to the LSTM: all four models are late on it, by 28.8 to 43.6 cycles. An engine on which every model fails in the same direction suggests that its sensors gave little warning, or that its degradation differs from the training engines. Averaging models cannot correct an error that they share, and none of our models signals that such a prediction is unreliable.
+
+\paragraph{The loss does not match the cost.} All models minimise a symmetric error, whereas Section~\ref{sec:scope} argues that late errors cost more. Section~\ref{sec:m2-calibration} showed, for the random forest, that simple weights reduce late bias by up to 1.75 cycles with no clear loss in RMSE, and that a cap of 110 is better on the rows it can predict. Neither was combined with the ensembles. This is the most direct improvement available. We did not test it after seeing the official results, because the test would then no longer be independent.
+
+\paragraph{Selection optimism.} The feature setting, the hyperparameters and the choice of stacking were made on the same five folds that score them. The cross-validation scores of Sections~\ref{sec:m1} to~\ref{sec:m3} are therefore slightly optimistic, and a comparison with the LSTM, whose stopping epoch was chosen on separate engines, slightly favours them. The official test is free of this bias, but it contains only 100 engines and one cut per engine.
+
+\paragraph{What the intervals do not cover.} The bootstrap resamples engines for models that are already fitted. It does not include the variability due to refitting, to the random seed (one seed, 42, throughout) or to multiple comparisons. The LSTM result concerns one small architecture with one setting. It does not show that sequence models in general are worse on this problem.
+
+\paragraph{Assumptions of the features.} The per-engine baseline assumes that each trajectory starts at cycle 1 with a healthy engine, and needs about 20 cycles of history. The final evaluation confirmed part of this: the evaluation code refuses any trajectory that does not start at cycle 1, and the shortest official test trajectory has 31 cycles. The initial health of the test engines is taken from the data description and was not tested. An engine that enters monitoring after some wear would break this assumption.
+
+\paragraph{Simulated data.} FD001 contains one operating condition and one fault mode, with simulated noise. Real engines change altitude and regime, are repaired, and fail in several ways. Nothing here has been tested on the other C-MAPSS subsets or on real engines.
+
+\section{Conclusion}
+
+On unseen simulated engines, remaining life can be predicted from past sensor values only, with an RMSE of about 16 cycles on the official FD001 test. The steps that mattered most were not the most complex ones. Subtracting each engine's own baseline lowered the linear RMSE by 3.7 cycles at equal smoothing, and splitting by engine prevented us from choosing the wrong model. Multiscale features and the combination of different models then brought the cross-validated RMSE about 0.9 cycle below that of a tuned random forest. The LSTM did not improve on this: on the test it was late less often than stacking, but its late errors were larger.
+
+The answer to the second half of our question, keeping late predictions rare, is less favourable. In cross-validation, late predictions between 26 and 75 cycles fell from 81\% of rows with the linear baseline to 62\% with stacking, which is far from rare. Such a model could support a maintenance planner who adds a safety margin; it could not replace one. The next steps we would take are to train the ensemble with weights or an asymmetric loss and a lower cap, to estimate the selection bias with nested cross-validation, to output an interval instead of a single value, and to test the method on the FD002--FD004 subsets.
+
+\section{Use of artificial intelligence}
+
+Generative AI tools assisted every module: Claude for the data analysis (Section~\ref{sec:m1}) and for an audit of the standard models, Gemini for the standard models and the ensembles (Sections~\ref{sec:m2} and~\ref{sec:m3}), ChatGPT and Codex for the LSTM and the final evaluation (Section~\ref{sec:m4}). The text of this report was also written with AI: Section~\ref{sec:m1} and all other sections except Section~\ref{sec:m4} were drafted with Claude from the notebooks and the saved results, and Section~\ref{sec:m4} was drafted with Codex. A validation study of ChatGPT found that the accuracy of its inferential statistics rose with the specificity of the prompt, and was highest when the prompt suggested the test and gave strategies for checking its assumptions \cite{ruta2025chatgpt}. The logged prompts accordingly state the data schema, the leakage rules and the required checks.
+
+Three files in \texttt{ai\_governance/} document this work: \texttt{PROMPT\_LOG.md} (prompts and constraints), \texttt{AI\_AUDIT.md} (flaws found in AI output, with cause, fix and verification) and \texttt{CONTRIBUTIONS.md} (ownership). Three entries of \texttt{AI\_AUDIT.md} directly shaped our protocol:
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\item the claim that grouped folds are identical in every scikit-learn version was false, so the folds are frozen in a file (entry A1);
+\item a ``last-cycle RMSE'' presented as test-like was in fact the error at failure, where the true RUL is zero, and was replaced by random cuts (entry A4.2);
+\item the default stacking template split rows of the same engine inside its inner folds, and was replaced by grouped inner folds (entry A5.2).
+\end{itemize}
+
+{\footnotesize\raggedright
+\bibliographystyle{unsrt}
+\bibliography{Report_Group_GOMES-ELFASSY-PAE-FRAYSSE}
+}
+
+\appendix
+\section{Contributions and reproducibility}
+\small
+Table~\ref{tab:contrib} gives the owner of each module.
+
+\begin{table}[ht]
+\centering
+\caption{Ownership of the four project modules.}
+\label{tab:contrib}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Owner & Module & Main source\\
+\midrule
+S\'ebastien Fraysse & 1. Data and validation protocol (Section~\ref{sec:m1}) & \texttt{01\_eda\_preprocessing.ipynb}\\
+Jeongbin Pae & 2. Standard models and calibration (Section~\ref{sec:m2}) & \texttt{02\_baseline\_models.ipynb}\\
+Anna Gomes & 3. Features and ensembles (Section~\ref{sec:m3}) & \texttt{03\_features\_ensembles.ipynb}\\
+Eden Elfassy & 4. Deep learning, official test (Section~\ref{sec:m4}) & \texttt{04\_deep\_learning.ipynb}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Environment.} All results were produced with the versions pinned in \texttt{requirements.txt} (NumPy 2.4.4, pandas 3.0.2, scikit-learn 1.8.0, matplotlib 3.10.8, SciPy 1.17.1) and \texttt{requirements\_m4.txt} (PyTorch 2.12.1, CPU), under Python 3.13 for the first three notebooks and Python 3.14 for the LSTM and the final evaluation. The random seed is 42 throughout and all paths are relative.
+
+\paragraph{Data.} The FD001 files come from the NASA Ames data repository \cite{nasa_pcoe}. Engine folds were generated once, with scikit-learn 1.9.1, and are read from \texttt{data/folds.csv}. The saved cross-validation and official test runs record identical SHA-256 hashes of configuration, folds, training data and code.
+
+\paragraph{Code.} The four notebooks contain the analyses of Sections~\ref{sec:m1} to~\ref{sec:m4}. Table~\ref{tab:clipping} is reproduced from the repository root with \texttt{python -B -m report.clipping\_check}.
+
+\end{document}

@@ -10,6 +10,7 @@ Requirement: 4–6 entries in total, at least 1 per student. Trivial syntax look
 | P3 | Jeongbin PAE | M2 – Standard-model benchmark & calibration | Model families, grouped tuning, `rul_cap` / `sample_weight` / `s14` calibration, then an audit pass | 2026-11-25 |
 | P4 | Anna GOMES | M3 – Features and ensembles | Causal multi-scale feature engineering, in-pipeline feature selection, engine-grouped GridSearchCV & ensembles (Bagging, Voting, Stacking) | 2026-12-07 |
 | P5 | Eden ELFASSY | M4 – Temporal deep learning and final evaluation | Read-only inspection, LSTM design and implementation, frozen FD001 evaluation, interpretation, documentation and AI audits | 2026-12-10 |
+| P6 | Sébastien | Final report | Drafting of the group report `report/Report_Group_GOMES-ELFASSY-PAE-FRAYSSE.tex` from the delivered notebooks, READMEs and results | 2026-12-15 |
 
 ---
 
@@ -232,7 +233,7 @@ notebook. Do NOT ship pre-scaled data: only raw data + functions + config + fold
 - Verified: no leakage found; the 13.97 figure is reproduced; the manual `s14_mean10` equals `build_features` with 14 sensors (max difference 4e-12); boosting early stopping is on by default but never triggers here (all 5 folds reach `max_iter`).
 - Found: three further problems (A4.2 to A4.4) and an inaccurate justification in the weights part of A4.1, which was reworded; the flaw A4.1 itself had been found earlier, before the audit pass with Claude. All are documented in `AI_AUDIT.md` and corrected in Part H of the notebook. The audit pass also drafted the corrected wording of these log entries and the appended cells of Part H, which is disclosed here.
 
-**Human decisions after review.** Kept `rul_cap = 125` as the group's primary reference for comparability with Module 1 and the literature while carrying `110` as a documented alternative; selected `RF_tuned` (`13.97 ± 1.60` capped CV RMSE) as the Module 2 benchmark to present at the defence because it beats `SVR_tuned` (`-0.61`, 95% CI `[-0.90, -0.33]`) and the linear baseline (`-4.05`, `[-4.96, -3.16]`); and forwarded `s14_mean10` (`-0.18`, `[-0.36, 0.02]`, 4/5 folds improved) to Module 3 as a candidate feature rather than forcing a premature inclusion.
+**Human decisions after review.** Kept `rul_cap = 125` as the group's primary reference for comparability with Module 1 and the literature while carrying `110` as a documented alternative; selected `RF_tuned` (`13.97 ± 1.59` capped CV RMSE) as the Module 2 benchmark to present at the defence because it beats `SVR_tuned` (`-0.62`, 95% CI `[-0.90, -0.33]`) and the linear baseline (`-4.05`, `[-4.96, -3.16]`); and forwarded `s14_mean10` (`-0.17`, `[-0.36, 0.02]`, 4/5 folds improved) to Module 3 as a candidate feature rather than forcing a premature inclusion.
 
 --------------------------------------------------------------------------------
 
@@ -1049,6 +1050,101 @@ Provide a concise summary containing:
 8. Exact remaining actions before final submission.
 
 Keep token consumption reasonable. Prioritize completing the academic deliverables over producing lengthy terminal commentary or performing redundant experiments.
+````
+
+</details>
+
+--------------------------------------------------------------------------------
+
+## P6 – Drafting of the final group report (Sébastien)
+
+**Goal.** Draft the final report (`report/Report_Group_GOMES-ELFASSY-PAE-FRAYSSE.tex` and `.pdf`) from the work already delivered, without inventing numbers or references. The Module 1 section (`report/sections/m1_data_preprocessing.tex`) was also drafted with Claude.
+
+**Tools.** Claude (Anthropic). Every number in the report is listed with its source in `report/Report_Group_GOMES-ELFASSY-PAE-FRAYSSE_numbers.md`; the draft was reviewed and corrected before submission.
+
+<details>
+<summary>Original prompt (French)</summary>
+
+````text
+Contexte : je suis étudiant en A4 à l'ESILV (groupe ASD1 : Anna GOMES, Eden ELFASSY,
+Jeongbin PAE, Sébastien FRAYSSE). Projet ML de groupe : prédiction du RUL (Remaining
+Useful Life) des moteurs NASA C-MAPSS FD001. Il faut maintenant rédiger le rapport final
+du groupe.
+
+TÂCHE
+Rédiger le rapport final complet du groupe : report/Report_Group_ASD1.pdf, en anglais,
+en LaTeX (les consignes donnent +1 à +2 points pour un rapport en LaTeX), avec son
+source .tex.
+
+SOURCES À LIRE AVANT D'ÉCRIRE QUOI QUE CE SOIT (dans cet ordre)
+
+1. Les consignes, dans mon dossier :
+   C:\Users\sebas\OneDrive\Documents\Paris\ESILV\A4\machine_learning\project\
+   - Project-Guidelines-ML-2026.pdf : structure attendue du rapport, critères, bonus/malus
+   - PROJECT BRIEF GOVERNANCE POLICY.pdf : grille de notation, structure du .zip
+   - LAB5-FullProject.pdf : attentes de la semaine 4 (rapport final)
+
+2. Le début du rapport déjà rendu (« starting of the project », semaine 1), dans le
+   même dossier :
+   GOMES-ELFASSY-PAE-FRAYSSE-week1.pdf
+   Reprends le cadrage métier et l'objectif qui y sont définis, en restant cohérent
+   avec ce qui a réellement été fait ensuite.
+
+3. Les sections de rapport déjà rédigées par des membres du groupe (ne les réécris pas,
+   intègre-les telles quelles, en ne corrigeant que les raccords) :
+   - Module 4 (Eden), sur GitHub : report/sections/m4_deep_learning.tex,
+     report/sections/m4_references.bib, figures dans report/figures/
+   - Module 1 (moi), dans mon dossier local :
+     ...\project\rendu_final\Turbofan-Engine-Prognostics\report\sections\
+     m1_data_preprocessing.tex et m1_references.bib, figures m1_*.png dans
+     report\figures\
+   Vérifie s'il existe d'autres sections (modules 2 et 3) avant de les rédiger.
+
+4. Le travail réalisé :
+   - Dépôt GitHub du groupe :
+     https://github.com/GingaShift/Turbofan-Engine-Prognostics
+     (notebooks/, README.md, README_M1.md à README_M4.md, ai_governance/, report/)
+   - Version locale la plus récente :
+     C:\Users\sebas\OneDrive\Documents\Paris\ESILV\A4\machine_learning\project\rendu_final\Turbofan-Engine-Prognostics
+   ATTENTION : les notebooks 01 et 02 de rendu_final ont été réexécutés avec les versions
+   de requirements.txt (scikit-learn 1.8.0) APRÈS le dernier commit GitHub, et quelques
+   chiffres du module 2 ont été mis à jour (README_M2.md, AI_AUDIT.md, PROMPT_LOG.md).
+   Pour les modules 1 et 2, rendu_final fait foi. Pour les modules 3 et 4, GitHub fait foi.
+   Si une différence entre les deux versions te semble importante, signale-la-moi.
+
+STRUCTURE
+Suis la structure proposée dans Project-Guidelines-ML-2026.pdf (business scope,
+formalisation, description des données et exploration, valeurs manquantes, déséquilibre,
+outliers, découpage train/test, algorithmes et hyperparamètres, résultats et métriques,
+sur/sous-apprentissage, comparaison avec la baseline, limites, discussion, conclusion,
+références). Ajoute une courte section sur l'usage de l'IA qui renvoie à ai_governance/.
+Le rapport doit être une synthèse rigoureuse : incertitudes et intervalles de confiance
+quand ils existent, discussion honnête des modes d'échec, pas de texte générique.
+
+RÈGLES
+- N'invente aucun chiffre, aucun résultat, aucune référence. Chaque chiffre doit venir
+  d'une sortie de notebook, d'un fichier de résultats (report/results/) ou d'un README.
+  Donne-moi à part la liste des chiffres utilisés avec leur source (fichier + cellule
+  ou section).
+- Toute référence bibliographique doit exister et être vérifiée ; sinon ne l'ajoute pas.
+- Si deux sources se contredisent, ne choisis pas : signale-le-moi. Exemple connu à
+  traiter : le module 4 donne 17.00 ± 1.03 pour la régression linéaire du module 1,
+  alors que le notebook 01 donne 18.07 ± 0.93 ; il faut expliquer la différence de
+  protocole, pas la masquer.
+- Quand tu compares deux chiffres, décris exactement ce qui change entre eux.
+- N'ouvre pas et ne relance pas l'évaluation sur test_FD001.txt / RUL_FD001.txt :
+  utilise uniquement les résultats officiels déjà calculés (report/results/m4_official_test/).
+- Ne modifie aucun notebook, aucun code, aucun fichier existant ; crée seulement les
+  nouveaux fichiers du rapport.
+- Tout le rapport en anglais (sinon la note est divisée par 2).
+
+ÉTAPES
+1. Lis toutes les sources, puis propose-moi le plan détaillé du rapport (sections, qui
+   a fait quoi, figures et tableaux prévus, longueur), et la liste des incohérences
+   trouvées. Attends mon accord avant de rédiger.
+2. Rédige le rapport en LaTeX, compile-le et vérifie qu'il n'y a ni erreur, ni
+   référence manquante, ni figure qui déborde.
+3. Rends-moi Report_Group_ASD1.pdf, le .tex, et la liste des chiffres avec leur source.
 ````
 
 </details>

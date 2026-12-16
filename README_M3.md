@@ -37,7 +37,7 @@ All figures below are out-of-fold, engine-level CV over the 100 training engines
 * **Reference baselines reproduced:**
   * `M1_LinearRegression`: **18.07 ± 0.83** capped CV RMSE (`18.09` pooled, `50.54` vs. true RUL, `+16.62` bias in `26–75`).
   * `M2_RF_tuned`: **13.97 ± 1.43** capped CV RMSE (`14.04` pooled, `+5.75` bias in `26–75`).
-  * `M2_HistGBDT_tuned`: **14.25 ± 1.45** capped CV RMSE (`14.32` pooled, `+4.71` bias in `26–75`).
+  * `M2_HistGBDT_tuned`: **14.25 ± 1.45** capped CV RMSE (`14.32` pooled, `+4.71` bias in `26–75`). *Note: this reference uses Module 3 settings (`learning_rate=0.05`, `max_leaf_nodes=15`, `min_samples_leaf=30`, no L2), not the Module 2 tuned configuration (`learning_rate=0.03`, `max_leaf_nodes=7`, `min_samples_leaf=100`, `l2_regularization=1.0`), which scores `14.13` in `README_M2.md`. The RF and SVR references use the Module 2 settings and reproduce its scores.*
   * `M2_SVR_tuned`: **14.59 ± 1.36** capped CV RMSE (`14.65` pooled, `+3.74` bias in `26–75`).
 * **Feature engineering, `s14` & feature selection ablations (`Part B`):**
   * `F1_base+s14` (14 features): **13.78 ± 1.51** capped CV RMSE (`RF_tuned`) / **14.13 ± 1.58** (`HistGBDT_tuned`).
@@ -49,7 +49,7 @@ All figures below are out-of-fold, engine-level CV over the 100 training engines
   * `M3_RF_Grid` (`max_depth=12, min_samples_leaf=15, max_features='sqrt'`): **13.55 ± 1.51** capped CV RMSE (`Bias_26_75`: `+5.62`).
   * `M3_SVR_Grid` (`C=10.0, epsilon=0.5, gamma='scale'`): **13.48 ± 0.94** capped CV RMSE (`Bias_26_75`: `+5.35`, lowest fold std across non-linear models).
   * `M3_HistGBDT_Grid` (`lr=0.03, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50, l2=1.0`): **13.45 ± 1.46** capped CV RMSE (`RMSE_RUL_le_30`: `9.28`, `Bias_26_75`: `+4.91`).
-  * `M3_Bagging_SVR`: **13.50 ± 0.89** capped CV RMSE (`Fit_time`: `375.24 s` with marginal `-0.02` gain over single `SVR_Grid`).
+  * `M3_Bagging_SVR`: **13.50 ± 0.89** capped CV RMSE (`Fit_time`: `273.32 s` with marginal `-0.02` gain over single `SVR_Grid`).
   * `M3_Voting_Uniform` / `M3_Voting_Weighted`: **13.08 ± 1.35** / **13.12 ± 1.39** capped CV RMSE (`NASA_per_row_le_90`: `4.54` / `4.57`).
   * `M3_Stacking_Ridge` (engine-grouped inner CV): **13.07 ± 1.30** capped CV RMSE (`13.13` pooled, `RMSE_RUL_le_30`: `9.28`, `Bias_26_75`: `+5.47`, `NASA_per_row_le_90`: `4.64`).
 * **Best tabular/ensemble model (`M3_Stacking_Ridge`):**

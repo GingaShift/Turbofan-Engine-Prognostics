@@ -1,6 +1,6 @@
 # ML-2026 project – NASA C-MAPSS RUL prediction
 # Install with: pip install -r requirements.txt
-# Versions validated on 2026-11-16: all 11 tests of tests/test_module1.py pass.
+# Versions validated on 2026-12-10: all 11 tests of tests/test_module1.py pass.
 # Do not change a version without telling the whole group (results depend on it).
 
 numpy==2.4.4

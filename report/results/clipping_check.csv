@@ -1,0 +1,21 @@
+check,model,variant,value
+"capped RMSE, mean of 5 folds",linear,unclipped,18.07242006318874
+"capped RMSE, sample SD of 5 folds",linear,unclipped,0.9288770978187231
+"capped RMSE, pooled",linear,unclipped,18.09079940333309
+RMSE on true RUL <= 30,linear,unclipped,23.291029277793946
+"capped RMSE, mean of 5 folds",linear,clipped,16.99639608976141
+"capped RMSE, sample SD of 5 folds",linear,clipped,1.0327481259077254
+"capped RMSE, pooled",linear,clipped,17.02066939696146
+RMSE on true RUL <= 30,linear,clipped,17.10093950501832
+% of predictions below zero,linear,unclipped,4.23634336677815
+% of negative predictions with true RUL <= 30,linear,unclipped,99.88558352402745
+max |refit - saved Module 4 prediction|,linear,clipped,8.529288386682765e-14
+RMSE on true RUL <= 30 (saved predictions),linear,clipped,17.10093950501832
+largest out-of-fold prediction,linear,clipped,130.96704507877325
+RMSE on true RUL <= 30 (saved predictions),m2_rf,clipped,10.424648380520015
+largest out-of-fold prediction,m2_rf,clipped,124.42719408873256
+RMSE on true RUL <= 30 (saved predictions),m3_stacking,clipped,9.271199919836706
+largest out-of-fold prediction,m3_stacking,clipped,128.1527027217595
+RMSE on true RUL <= 30 (saved predictions),lstm,clipped,10.796824413472036
+largest out-of-fold prediction,lstm,clipped,137.6387939453125
+shortest official test trajectory (cycles),all,-,31.0

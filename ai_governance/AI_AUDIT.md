@@ -44,7 +44,7 @@ Requirement: at least 4 entries in total, at least 1 per student.
 
 **Why it is wrong.** The H4a experiment (5 engine-level folds, capped target) showed the opposite for gradient boosting:
 
-| Features | Validation RMSE (HGB), scikit-learn 1.9.1 (when caught) | Same, scikit-learn 1.6.1 (pinned, delivered notebook H4a) |
+| Features | Validation RMSE (HGB), scikit-learn 1.9.1 (when caught) | Same, scikit-learn 1.8.0 (pinned, delivered notebook H4a) |
 |---|---|---|
 | trailing mean, window 10, no baseline | 19.74 | 19.66 |
 | trailing mean, window 10, baseline_k = 20 | **14.59** | **14.72** |
@@ -71,7 +71,7 @@ Smoothing **without** baseline was even worse than raw values (18.74; 18.72 with
 |---|---|---|---|
 | Linear regression | 18.07 | 18.17 | 4 of 5 |
 | Gradient boosting, scikit-learn 1.9.1 (when caught) | 14.59 | 15.61 | 5 of 5 |
-| Gradient boosting, scikit-learn 1.6.1 (pinned, re-run) | 14.72 | 15.54 | 5 of 5 |
+| Gradient boosting, scikit-learn 1.8.0 (pinned, re-run) | 14.72 | 15.54 | 5 of 5 |
 
 The linear results are the same with both versions.
 
@@ -92,7 +92,7 @@ The conclusion holds: s9 is kept, as a single feature `s9_mean10` (smoothed devi
 **What the AI (Gemini) produced.** The first draft compared models trained with different target ceilings (`rul_cap` in {90, 100, 110, 115, 125}) directly on `Val RMSE (cap)`, and computed the `sample_weight` arrays once over all rows, before the cross-validation loop.
 
 **Why it is wrong.**
-1. The target changes with the cap. `Val RMSE (cap)` falls from `13.97` (cap 125) to `9.34` (cap 90) only because the target variance shrinks, while the error near failure barely moves (`RMSE (RUL <= 30)`: `10.43` vs `10.36`). A lower cap looks better for the wrong reason.
+1. The target changes with the cap. `Val RMSE (cap)` falls from `13.97` (cap 125) to `9.34` (cap 90) only because the target variance shrinks, while the error near failure barely moves (`RMSE (RUL <= 30)`: `10.42` vs `10.36`). A lower cap looks better for the wrong reason.
 2. Building weights outside the loop is safe only for weights that are a function of each row's own RUL, which is the case for the two weight functions used here (the training weights are identical either way, so no number changed). It leaks for any weight that uses population statistics, for example inverse-frequency weights computed from the target histogram, because the validation targets then shape the training weights.
 
 **How it was caught.** During a review of the first version of the cap comparison (D1), then confirmed by the module owner by comparing the capped and true-RUL errors across caps.
@@ -125,7 +125,7 @@ The conclusion holds: s9 is kept, as a single feature `s9_mean10` (smoothed devi
 
 **What the AI (Gemini) produced.** D1 and Part G listed `NASA / row` among the "cap-invariant metrics" and concluded that cap 125 "avoids severe early-life penalties" (`76,070` at cap 125 vs `480,182` at cap 100 and `1,027,871` at cap 90).
 
-**Why it is wrong.** The metric is averaged over all rows, including rows with true RUL up to 361 that a capped model can never reach. For those rows the model is early by construction and the penalty `exp(-d/13)` explodes: about 100% of the total NASA score comes from rows with true RUL > 125. The metric therefore depends strongly on the cap, and its order reverses on the rows that every cap can reach (true RUL <= 90): `2.40` at cap 90 vs `4.79` at cap 125.
+**Why it is wrong.** The metric is averaged over all rows, including rows with true RUL up to 361 that a capped model can never reach. For those rows the model is early by construction and the penalty `exp(-d/13)` explodes: about 100% of the total NASA score comes from rows with true RUL > 125. The metric therefore depends strongly on the cap, and its order reverses on the rows that every cap can reach (true RUL <= 90): `2.40` at cap 90 vs `4.78` at cap 125.
 
 **How it was caught.** During an audit pass with Claude (see PROMPT_LOG P3), then reproduced by the module owner in Part H2.
 
@@ -141,7 +141,7 @@ The conclusion holds: s9 is kept, as a single feature `s9_mean10` (smoothed devi
 
 **What the AI (Gemini) produced.** Part G ranked the tuned models ("`RF_tuned` achieves the lowest overall CV RMSE") and stated that adding `s14` "improves `RF_tuned` across all accuracy metrics" (`13.97` to `13.78`), with no interval.
 
-**Why it is wrong.** The differences are much smaller than the fold standard deviation (about 1.5). A paired bootstrap over engines (Part H3) shows: random forest vs boosting `-0.16` (95% CI `[-0.44, +0.08]`, not distinguishable); `s14` `-0.18` (`[-0.36, +0.02]`, better in 4 of 5 folds, weak evidence). Only random forest vs SVR (`-0.61`, `[-0.90, -0.33]`) and any model vs the linear baseline (`-4.05`, `[-4.96, -3.16]`) are clear. The effect of the sample weights on the late bias is real (`-1.11` and `-1.75` cycles, intervals far from 0) with no change in RMSE, so that claim stands.
+**Why it is wrong.** The differences are much smaller than the fold standard deviation (about 1.5). A paired bootstrap over engines (Part H3) shows: random forest vs boosting `-0.16` (95% CI `[-0.44, +0.08]`, not distinguishable); `s14` `-0.17` (`[-0.36, +0.02]`, better in 4 of 5 folds, weak evidence). Only random forest vs SVR (`-0.62`, `[-0.90, -0.33]`) and any model vs the linear baseline (`-4.05`, `[-4.96, -3.16]`) are clear. The effect of the sample weights on the late bias is real (`-1.11` and `-1.75` cycles, intervals far from 0) with no change in RMSE, so that claim stands.
 
 **How it was caught.** During an audit pass with Claude (see PROMPT_LOG P3), then reproduced by the module owner in Part H3.
 
