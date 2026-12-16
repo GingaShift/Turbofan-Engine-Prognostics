@@ -1,9 +1,19 @@
 # Turbofan Engine Prognostics
 
 **Remaining Useful Life Estimation Using Machine Learning & Deep Learning**  
-ESILV · Aerospace & Defense · Academic year 2026–2027 · Anna GOMES, Eden ELFASSY, Jeongbin PAE, Sébastien FRAYSSE
+ESILV · Aerospace & Defense · Group ASD1 · 2026–2027
 
-![Turbofan cutaway with a fan, compressor and turbine connected to schematic sensor histories and a remaining useful life estimate](assets/readme/turbofan-engine-prognostics.svg)
+<a href="docs/turbofan.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/turbofan.png">
+    <source type="image/webp" srcset="assets/readme/turbofan.webp">
+    <img width="100%" alt="Rotating 3D turbofan cutaway with compressor and turbine sensor stations, recorded FD001 training signals and a stacking RUL estimate" src="assets/readme/turbofan.gif">
+  </picture>
+</a>
+
+**[Run the 3D viewer](showcase/README.md#run-the-viewer)** · [1440p film](docs/turbofan.mp4) · [GIF](assets/readme/turbofan.gif) · [4K still](docs/turbofan.png) · [Editable GLB](docs/turbofan.glb) · [Group report](report/Report_Group_GOMES-ELFASSY-PAE-FRAYSSE.pdf)
+
+The animation replays 192 cycles of FD001 **training engine 001**. S03 and S04 are recorded simulated sensor channels, plotted on separate scales. The RUL curve is stacking’s saved out-of-fold estimate. Engine geometry, sensor locations and rotation are schematic and have no physical validation.
 
 [![Python 3.14](https://img.shields.io/badge/Python-3.14-254d6a?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch CPU](https://img.shields.io/badge/PyTorch-CPU-254d6a?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -97,12 +107,15 @@ Run instructions and the independent test protocol are documented in the [M4 han
 | [`notebooks/`](notebooks/) | Four module notebooks, from exploratory analysis to official comparison |
 | [`src/`](src/) and [`tests/`](tests/) | Shared preprocessing, frozen baselines, LSTM, evaluation and validation tests |
 | [`report/results/`](report/results/) and [`report/figures/`](report/figures/) | Saved predictions, metrics, uncertainty estimates and publication figures |
-| [`report/sections/`](report/sections/) | M4 scientific text and bibliography for report integration |
+| [`report/sections/`](report/sections/) | Standalone M1 and M4 scientific text and bibliographies |
+| [`docs/`](docs/) and [`showcase/`](showcase/) | Interactive Three.js viewer, read-only data export, editable model and rendering tools |
 | [`ai_governance/`](ai_governance/) | Prompt traceability, AI audits and module ownership |
 
 ## Scientific documentation
 
-The [compiled M4 preview](report/m4_preview.pdf) covers the experimental protocol, performance, uncertainty and failure analysis. The [LaTeX section](report/sections/m4_deep_learning.tex), [bibliography](report/sections/m4_references.bib) and [standalone wrapper](report/m4_preview.tex) are available for integration into the planned group report.
+The [group report](report/Report_Group_GOMES-ELFASSY-PAE-FRAYSSE.pdf) covers the four modules, from preprocessing to failure analysis. [LaTeX source](report/Report_Group_GOMES-ELFASSY-PAE-FRAYSSE.tex) · [Bibliography](report/Report_Group_GOMES-ELFASSY-PAE-FRAYSSE.bib)
+
+The standalone [M4 preview](report/m4_preview.pdf) details the experimental protocol and uncertainty analysis. [Section](report/sections/m4_deep_learning.tex) · [References](report/sections/m4_references.bib) · [Wrapper](report/m4_preview.tex)
 
 ## AI governance
 

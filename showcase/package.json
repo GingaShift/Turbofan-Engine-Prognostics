@@ -1,0 +1,18 @@
+{
+  "name": "fd001-showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node server.mjs",
+    "still": "node render.mjs --still",
+    "render": "node render.mjs",
+    "test": "node verify.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.66.0",
+    "three": "0.180.0"
+  }
+}
